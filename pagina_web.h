@@ -61,6 +61,7 @@ button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--verde);backg
 button:hover{background:rgba(57,255,20,.1)}
 button.peligro{border-color:var(--rojo);color:var(--rojo)}
 button.peligro:hover{background:rgba(255,31,61,.1)}
+#staIp a{color:var(--verde);font-weight:600;word-break:break-all}
 .redes{margin-top:8px;max-height:220px;overflow:auto;border:1px solid var(--borde);border-radius:8px}
 .redes:empty{display:none}
 .red{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-bottom:1px solid var(--borde);cursor:pointer;font-size:.9rem}
@@ -224,7 +225,7 @@ function post(url,datos){return fetch(url,{method:'POST',headers:{'Content-Type'
 
 $('umbral').addEventListener('input',e=>{editandoUmbral=true;$('umbralTxt').textContent=Math.round(e.target.value*100)+'%';
   clearTimeout(umbralTimer);umbralTimer=setTimeout(()=>{control('umbral',e.target.value).then(()=>editandoUmbral=false);},250);});
-let editandoTol=false,tolTimer;
+let editandoTol=false,tolTimer,staClave=null;
 $('tol').addEventListener('input',e=>{editandoTol=true;$('tolTxt').textContent=Math.round(e.target.value*320)+' px';
   clearTimeout(tolTimer);tolTimer=setTimeout(()=>{control('tol',e.target.value).then(()=>editandoTol=false);},250);});
 $('soloCentro').addEventListener('change',e=>control('solocentro',e.target.checked?1:0));
@@ -364,7 +365,17 @@ async function actualizar(){
     const w=d.wifi;
     $('apNombre').textContent=w.ap;$('apIp').textContent=w.apIp;
     $('staEstado').textContent=w.estado;$('staEstado').className=w.sta?'ok':'';
-    $('staIp').textContent=w.sta?('En tu casa: http://'+w.ip+'/ o http://'+w.local+'/ · senal '+w.rssi+' dBm'):'';
+    // Enlaces de la red de casa (se abren en otra ventana). Solo se rehacen si
+    // cambian, para que el clic no se pierda con la actualizacion periodica.
+    const clave=w.sta?(w.ip+'|'+w.local):'';
+    if(clave!==staClave){
+      staClave=clave;const s=$('staIp');s.textContent='';
+      if(w.sta){
+        const enlace=u=>{const a=document.createElement('a');a.href=u;a.textContent=u;a.target='_blank';a.rel='noopener';return a;};
+        s.append('En tu casa: ',enlace('http://'+w.ip+'/'),' o ',enlace('http://'+w.local+'/'),' · senal ',Object.assign(document.createElement('span'),{id:'staRssi'}));
+      }
+    }
+    if(w.sta)$('staRssi').textContent=w.rssi+' dBm';
 
     const ia=d.ia;
     $('iaMotor').textContent=ia.motor;$('iaEstado').textContent=ia.estado;
