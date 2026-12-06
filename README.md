@@ -4,6 +4,10 @@
 *Detecta al zombie, protege a los demás.*
 Autor: **Programador Novato**
 
+![Conexiones del láser KY-008 con módulo de relé y resistencia de 10 kΩ en GPIO 13](conexiones_laser_rele.png)
+
+_Diagrama de conexiones. Versión para imprimir: [conexiones_laser_rele.html](conexiones_laser_rele.html) (tamaño carta horizontal)._
+
 La ESP32-CAM crea su propia red Wi-Fi, **ZombiLaserAI**, y sirve una aplicación web en **http://192.168.4.1/**. Desde ahí se conecta al Wi-Fi de casa y envía las imágenes al **modelo de visión de DeepSeek en la nube**, que reconoce zombies y figuras protegidas. ZombiLaser AI sigue cada figura con un ID, lleva contadores y marca al zombie confirmado en la mira con un **láser KY-008**.
 
 En la página, el campo **Objetivo a eliminar** (por defecto `zombie`) dice a qué se le dispara; todo lo demás queda **protegido**. Las **personas y animales reales siempre son protegidos**, aunque estén disfrazados de zombie: usa muñecos, figuras o las hojas de prueba impresas.
@@ -13,12 +17,6 @@ Como alternativa, puede usar un modelo **FOMO de Edge Impulse** que funciona den
 ---
 
 > **Cambio: el láser ahora va con módulo de relé en GPIO 13.** Con el relé en GPIO 12 la placa no arrancaba (GPIO 12 es pin de arranque y la entrada IN del relé lo mantiene en alto). Conexión: 5V→VCC y COM, GND→GND y KY-008 −, IO13→IN, NO→KY-008 S, y una resistencia de 10 kΩ entre IO13 y GND. En el `.ino`, `RELE_ACTIVO_EN_BAJO = true` para relés que se activan con señal baja; ponlo en `false` si el tuyo se activa con señal alta. Lo de GPIO 12 y transistor de abajo queda como referencia.
-
-## Diagrama de conexiones
-
-![Conexiones del láser KY-008 con módulo de relé en GPIO 13](conexiones_laser_rele.png)
-
-_Versión para imprimir: [conexiones_laser_rele.html](conexiones_laser_rele.html) (tamaño carta horizontal)._
 
 ## 1. Hardware
 
