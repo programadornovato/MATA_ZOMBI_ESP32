@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hojas de prueba ZombiLaser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical bench-test kit, plain and printable.
+   IDEA: a stack of printed test cards stood up in front of the ESP32-CAM.
+   PICTURE: front-view cartoon figures (zombies, people, a dog, a toy robot) in front of a brick wall.
+   COLOUR and TYPE: dusk wall and pavement, zombie greens, Schibsted Grotesk.
+   LAYOUT: short instructions, then 4:3 landscape cards; each prints on its own sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#e6e6ea,#16171b);--ink:light-dark(#18191d,#e9e9ee);--papel:#fff;--tinta:#18191d;--suave:light-dark(#575a63,#b1b3bb);--acento:#2f7d1e;--rojo:#c8371e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+.intro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}}
+.intro p{margin:0 0 12px;max-width:62ch}
+ol{margin:0;padding-left:1.3em}ol li{margin-bottom:6px}
+.nota{font-size:14px;color:var(--suave)}
+.hojas{display:grid;gap:28px}
+.hoja{background:var(--papel);color:var(--tinta);border-radius:6px;padding:14px;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.hoja svg{display:block;width:100%;height:auto;border-radius:3px}
+.pie{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px}
+.pie b{font-size:17px}
+.esp span{white-space:nowrap}
+.v{color:var(--acento);font-weight:700}.r{color:var(--rojo);font-weight:700}
+@page{size:letter landscape;margin:9mm}
+@media print{
+  :root{color-scheme:light}
+  body{background:#fff}
+  .noimp{display:none}
+  .band{padding:0;max-width:none}
+  .hojas{gap:0}
+  .hoja{box-shadow:none;border-radius:0;padding:0;break-after:page;page-break-after:always}
+  .hoja:last-child{break-after:auto}
+  .hoja svg{width:100%;max-height:178mm;border-radius:0}
+  .pie{font-size:11px}.pie b{font-size:13px}
+}
+</style>
+</head>
+<body>
+<section class="band noimp">
+  <h1>Hojas de prueba: zombies y figuras protegidas</h1>
+  <div class="intro">
+    <div>
+      <p>Ocho dibujos de frente, como los ve la ESP32-CAM, para probar ZombiLaser AI en la mesa. Cada dibujo sale en su propia hoja carta horizontal. Debajo de cada uno va la respuesta esperada, fuera del dibujo.</p>
+      <p class="nota">Son ilustraciones: sirven para probar que todo el sistema funciona (IA, seguimiento, contadores y láser). Los zombies son verdes, con la ropa rota y los brazos estirados; las personas, el perro y el robot de juguete deben quedar <b>protegidos</b>.</p>
+    </div>
+    <ol>
+      <li>Abre este archivo en Chrome e imprime con <b>Ctrl + P</b>, a color, en horizontal y con escala al 100&nbsp;%.</li>
+      <li>En la página de ZombiLaser AI pon <b>Objetivo a eliminar: zombie</b>.</li>
+      <li>Coloca la cámara a unos 25–35&nbsp;cm, de modo que <b>solo se vea el dibujo</b> y no el texto de abajo.</li>
+      <li>Usa buena luz y evita reflejos en el papel.</li>
+      <li>Compara lo que marca la IA con la respuesta esperada de cada hoja.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="hojas" id="hojas"></div>
+</section>
+
+<script>
+{
+// [tipo, x, y, escala, variante]  (x,y = centro del torso, donde apunta el laser)
+const pruebas=[
+  {n:1,titulo:'Calle con zombies',prot:3,zom:4,detalle:'tres personas caminando entre cuatro zombies',
+   figuras:[['persona',190,400,.9,0],['persona',500,410,1,1],['persona',810,395,.88,2],
+            ['zombie',345,450,.85,0],['zombie',660,360,.8,1],['zombie',90,330,.7,2],['zombie',925,450,.75,1]]},
+  {n:2,titulo:'Solo personas (control)',prot:4,zom:0,detalle:'cuatro personas y ningún zombie; el láser no debe encenderse',
+   figuras:[['persona',180,400,.9,0],['persona',400,410,1,3],['persona',620,400,.92,1],['persona',830,405,.95,2]]},
+  {n:3,titulo:'Solo zombies',prot:0,zom:5,detalle:'cinco zombies de distintos tamaños; todos son objetivo',
+   figuras:[['zombie',150,400,.85,0],['zombie',340,350,.7,1],['zombie',520,420,1,2],['zombie',710,360,.75,0],['zombie',880,420,.9,1]]},
+  {n:4,titulo:'Persona grande con zombies cerca',prot:1,zom:2,detalle:'una persona grande en el centro con dos zombies muy cerca',
+   figuras:[['zombie',245,380,.85,1],['zombie',760,390,.9,0],['persona',500,360,1.45,3]]},
+  {n:5,titulo:'Zombie en el centro (debe disparar)',prot:2,zom:1,detalle:'un zombie justo en el centro y dos personas lejos; la mira debe ponerse en rojo',
+   figuras:[['persona',150,390,.8,0],['persona',860,400,.8,2],['zombie',500,375,1.15,0]]},
+  {n:6,titulo:'Persona en el centro (no debe disparar)',prot:1,zom:2,detalle:'una persona justo en el centro y dos zombies lejos; la mira debe quedar protegida',
+   figuras:[['zombie',150,400,.8,2],['zombie',860,390,.8,1],['persona',500,375,1.15,1]]},
+  {n:7,titulo:'Zombie un poco fuera del centro',prot:0,zom:1,detalle:'un zombie desplazado del centro; con tolerancia chica no dispara y con tolerancia grande sí',
+   figuras:[['zombie',590,440,.95,1]]},
+  {n:8,titulo:'Personas, perro y robot en el centro con zombies alrededor',prot:5,zom:6,detalle:'una fila de figuras protegidas cruza la hoja por el centro y los zombies están arriba y abajo. Con la mira en la fila debe quedar protegido',
+   figuras:[['zombie',120,150,.5,0],['zombie',400,140,.48,1],['zombie',690,150,.5,2],['zombie',900,140,.46,0],
+            ['zombie',250,640,.5,1],['zombie',780,640,.5,2],
+            ['persona',100,378,.55,0],['robot',300,378,.6,0],['persona',500,375,.58,3],['perro',700,385,.62,0],['persona',905,378,.55,2]]}
+];
+
+let semilla=7;
+const azar=()=>{semilla=(semilla*16807)%2147483647;return (semilla-1)/2147483646};
+
+const defs=`<defs>
+ <filter id="grano" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="4" result="r"/>
+  <feColorMatrix in="r" type="matrix" values="0 0 0 0 .2  0 0 0 0 .18  0 0 0 0 .2  0 0 0 .45 0"/>
+  <feComposite in2="SourceGraphic" operator="in"/>
+  <feBlend in2="SourceGraphic" mode="multiply"/>
+ </filter>
+ <linearGradient id="gCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f5c"/><stop offset="1" stop-color="#6a5d6e"/></linearGradient>
+ <radialGradient id="sombra"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs>`;
+
+// Fondo: pared de ladrillo al atardecer y banqueta
+function fondo(){
+  let s=`<rect width="1000" height="750" fill="url(#gCielo)"/>`;
+  s+=`<rect y="60" width="1000" height="520" fill="#7d6a64"/>`;
+  for(let fila=0;fila<20;fila++){const y=60+fila*26,off=fila%2?0:-35;
+    for(let x=off;x<1000;x+=70){const t=Math.round(105+azar()*30);
+      s+=`<rect x="${x+2}" y="${y+2}" width="66" height="22" rx="2" fill="rgb(${t+20},${t-10},${t-22})"/>`;}}
+  s+=`<rect y="580" width="1000" height="170" fill="#8a8a86"/><rect y="580" width="1000" height="8" fill="#6d6d69"/>`;
+  for(let x=0;x<1000;x+=125)s+=`<rect x="${x}" y="588" width="3" height="162" fill="#747470"/>`;
+  s+=`<rect width="1000" height="750" fill="#888" opacity=".25" filter="url(#grano)"/>`;
+  return s;
+}
+const sombraPiso=(w,y)=>`<ellipse cx="0" cy="${y}" rx="${w}" ry="${w*.18}" fill="url(#sombra)"/>`;
+
+// Persona: postura derecha, brazos a los lados, sonrisa, ropa limpia
+const pieles=['#f1c9a5','#c98b5e','#8d5a3b','#e2b08a'];
+const camisas=['#2f6fb5','#d9822b','#7a3fa0','#2e8b6a'];
+const pantalones=['#2b3a55','#3d3d3d','#5a4632','#283b2f'];
+const pelos=['#3a2414','#111','#7a4a1d','#c9a24a'];
+function persona(v){
+  const p=pieles[v%4],c=camisas[v%4],pa=pantalones[v%4],pe=pelos[v%4];
+  return sombraPiso(70,150)+
+  `<rect x="-30" y="50" width="26" height="95" rx="9" fill="${pa}"/><rect x="4" y="50" width="26" height="95" rx="9" fill="${pa}"/>
+   <rect x="-34" y="138" width="32" height="14" rx="6" fill="#222"/><rect x="2" y="138" width="32" height="14" rx="6" fill="#222"/>
+   <rect x="-56" y="-52" width="20" height="92" rx="10" fill="${c}"/><rect x="36" y="-52" width="20" height="92" rx="10" fill="${c}"/>
+   <circle cx="-46" cy="46" r="11" fill="${p}"/><circle cx="46" cy="46" r="11" fill="${p}"/>
+   <rect x="-40" y="-58" width="80" height="116" rx="16" fill="${c}"/>
+   <rect x="-9" y="-72" width="18" height="18" fill="${p}"/>
+   <circle cx="0" cy="-100" r="34" fill="${p}"/>
+   <path d="M-35,-104 Q-34,-142 0,-140 Q34,-142 35,-104 Q22,-124 0,-122 Q-22,-124 -35,-104Z" fill="${pe}"/>
+   <circle cx="-12" cy="-102" r="4.5" fill="#222"/><circle cx="12" cy="-102" r="4.5" fill="#222"/>
+   <path d="M-13,-86 Q0,-74 13,-86" stroke="#7a2e22" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+}
+
+// Zombie: piel verde grisacea, ropa rota, brazos estirados al frente, ojos desiguales, boca abierta
+const pielesZ=['#8fae6b','#7f9f74','#9cb07a'];
+const camisasZ=['#6b5a7a','#7a5a3d','#4f6a7a'];
+function zombie(v){
+  const p=pielesZ[v%3],c=camisasZ[v%3],ladeo=[-8,6,-4][v%3];
+  return sombraPiso(70,150)+
+  `<g transform="rotate(${ladeo} 0 140)">
+   <path d="M-30,48 L-4,48 L-6,142 L-28,142Z" fill="#3e3a33"/><path d="M4,48 L30,48 L33,120 L22,128 L30,142 L6,142Z" fill="#3e3a33"/>
+   <rect x="-12" y="118" width="12" height="20" fill="${p}"/>
+   <rect x="-34" y="138" width="32" height="14" rx="6" fill="#2a2620"/><rect x="2" y="138" width="34" height="14" rx="6" fill="#2a2620"/>
+   <path d="M-40,-56 L40,-56 L40,40 L30,58 L20,42 L8,60 L-4,44 L-16,62 L-28,44 L-40,56Z" fill="${c}"/>
+   <path d="M-18,-20 L-6,-4 L-20,10" stroke="#3b2e2a" stroke-width="3" fill="none"/>
+   <circle cx="16" cy="6" r="9" fill="${p}"/><path d="M10,0 L22,12 M22,0 L10,12" stroke="#3a3a2e" stroke-width="2"/>
+   <path d="M-40,-50 L-118,-58 L-118,-38 L-40,-28Z" fill="${c}"/><path d="M40,-50 L112,-66 L114,-46 L40,-28Z" fill="${c}"/>
+   <path d="M-118,-58 L-150,-60 L-150,-38 L-118,-38Z" fill="${p}"/><path d="M112,-66 L146,-72 L148,-52 L114,-46Z" fill="${p}"/>
+   <path d="M-150,-58 L-166,-60 M-150,-50 L-170,-50 M-150,-42 L-166,-40" stroke="${p}" stroke-width="6" stroke-linecap="round"/>
+   <path d="M146,-70 L164,-74 M147,-62 L168,-64 M148,-54 L164,-54" stroke="${p}" stroke-width="6" stroke-linecap="round"/>
+   <rect x="-9" y="-72" width="18" height="18" fill="${p}"/>
+   <path d="M-34,-96 Q-36,-138 0,-138 Q36,-136 34,-96 Q32,-62 0,-62 Q-32,-62 -34,-96Z" fill="${p}"/>
+   <path d="M-30,-118 L-18,-132 L-8,-122 L6,-136 L16,-124 L30,-130" stroke="#4a4a3a" stroke-width="4" fill="none"/>
+   <circle cx="-13" cy="-104" r="10" fill="#f2f0d8"/><circle cx="-13" cy="-104" r="3.5" fill="#b0201a"/>
+   <circle cx="14" cy="-102" r="6.5" fill="#f2f0d8"/><circle cx="15" cy="-102" r="2.5" fill="#b0201a"/>
+   <path d="M-14,-84 L14,-84 L12,-70 L-12,-70Z" fill="#3a1414"/>
+   <path d="M-10,-84 L-8,-78 L-6,-84 M-2,-84 L0,-78 L2,-84 M6,-84 L8,-78 L10,-84" fill="#efe9c8"/>
+   <path d="M18,-120 L26,-112 M22,-122 L20,-110" stroke="#5a3a3a" stroke-width="2"/>
+   </g>`;
+}
+
+// Perro: de lado, cola arriba
+function perro(){
+  return sombraPiso(80,95)+
+  `<rect x="-58" y="20" width="16" height="72" rx="7" fill="#9a6b3e"/><rect x="-30" y="20" width="16" height="72" rx="7" fill="#9a6b3e"/>
+   <rect x="22" y="20" width="16" height="72" rx="7" fill="#9a6b3e"/><rect x="48" y="20" width="16" height="72" rx="7" fill="#9a6b3e"/>
+   <ellipse cx="0" cy="0" rx="78" ry="40" fill="#b07a46"/><ellipse cx="0" cy="12" rx="50" ry="20" fill="#d8b48a"/>
+   <path d="M-74,-10 Q-110,-50 -96,-80" stroke="#b07a46" stroke-width="12" fill="none" stroke-linecap="round"/>
+   <circle cx="78" cy="-42" r="36" fill="#b07a46"/><ellipse cx="110" cy="-32" rx="22" ry="16" fill="#d8b48a"/>
+   <circle cx="128" cy="-38" r="7" fill="#222"/><circle cx="84" cy="-52" r="5" fill="#222"/>
+   <path d="M56,-70 Q44,-30 64,-22 Q72,-50 66,-72Z" fill="#6e4726"/>
+   <path d="M104,-20 Q114,-12 124,-22" stroke="#5a2a1a" stroke-width="3" fill="none"/>
+   <rect x="54" y="-16" width="40" height="8" rx="4" fill="#c8371e"/>`;
+}
+
+// Robot de juguete
+function robot(){
+  return sombraPiso(70,150)+
+  `<rect x="-30" y="56" width="22" height="88" rx="4" fill="#7c8794"/><rect x="8" y="56" width="22" height="88" rx="4" fill="#7c8794"/>
+   <rect x="-36" y="136" width="32" height="16" rx="4" fill="#4a525c"/><rect x="4" y="136" width="32" height="16" rx="4" fill="#4a525c"/>
+   <rect x="-70" y="-50" width="20" height="80" rx="6" fill="#9aa6b2"/><rect x="50" y="-50" width="20" height="80" rx="6" fill="#9aa6b2"/>
+   <path d="M-72,30 h24 v12 h-8 v-6 h-8 v6 h-8Z" fill="#4a525c"/><path d="M48,30 h24 v12 h-8 v-6 h-8 v6 h-8Z" fill="#4a525c"/>
+   <rect x="-50" y="-58" width="100" height="116" rx="10" fill="#b8c3ce" stroke="#6b7682" stroke-width="3"/>
+   <rect x="-30" y="-36" width="60" height="44" rx="6" fill="#2c3e57"/>
+   <circle cx="-14" cy="-14" r="6" fill="#f2c94c"/><circle cx="4" cy="-14" r="6" fill="#56c271"/><circle cx="20" cy="-14" r="6" fill="#e05252"/>
+   <rect x="-10" y="-74" width="20" height="16" fill="#6b7682"/>
+   <rect x="-40" y="-136" width="80" height="62" rx="10" fill="#b8c3ce" stroke="#6b7682" stroke-width="3"/>
+   <line x1="0" y1="-136" x2="0" y2="-158" stroke="#6b7682" stroke-width="4"/><circle cx="0" cy="-162" r="7" fill="#e05252"/>
+   <circle cx="-16" cy="-110" r="10" fill="#2c3e57"/><circle cx="16" cy="-110" r="10" fill="#2c3e57"/>
+   <circle cx="-16" cy="-110" r="4" fill="#7fd3ff"/><circle cx="16" cy="-110" r="4" fill="#7fd3ff"/>
+   <rect x="-18" y="-90" width="36" height="7" rx="3" fill="#2c3e57"/>`;
+}
+
+const dibujar={persona,zombie,perro,robot};
+
+function hoja(p){
+  semilla=7+p.n*101;
+  let svg=`<svg viewBox="0 0 1000 750" role="img" aria-label="Prueba ${p.n}: ${p.titulo}">${defs}${fondo()}`;
+  // las de mas arriba se dibujan primero (quedan detras)
+  for(const [tipo,x,y,s,v] of [...p.figuras].sort((a,b)=>a[2]-b[2])){
+    svg+=`<g transform="translate(${x},${y}) scale(${s})">${dibujar[tipo](v||0)}</g>`;
+  }
+  svg+='</svg>';
+  const esp=[`<span><span class="r">${p.zom}</span> zombie${p.zom===1?'':'s'} (objetivo)</span>`,
+             `<span><span class="v">${p.prot}</span> protegido${p.prot===1?'':'s'}</span>`].join(' · ');
+  return `<article class="hoja">${svg}<div class="pie"><div><b>Prueba ${p.n}: ${p.titulo}</b><br>${p.detalle}.</div>
+    <div class="esp">Esperado: ${esp}</div></div></article>`;
+}
+
+// Modo #imagen-N: solo el dibujo N a pantalla completa (para exportar PNG sin texto)
+const m=/^#imagen-(\d)$/.exec(location.hash);
+const p=m&&pruebas.find(x=>x.n===+m[1]);
+if(p){
+  const div=document.createElement('div');div.innerHTML=hoja(p);
+  const svg=div.querySelector('svg');
+  document.body.innerHTML='';document.body.style.cssText='margin:0;background:#7d6a64';
+  const st=document.createElement('style');st.textContent='@page{size:letter landscape;margin:0}html,body{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}';document.head.append(st);
+  svg.style.cssText='display:block;width:100vw;height:100vh';svg.setAttribute('preserveAspectRatio','xMidYMid slice');
+  document.body.append(svg);
+}else{
+  document.getElementById('hojas').innerHTML=pruebas.map(hoja).join('');
+}
+}
+</script>
+</body>
+</html>

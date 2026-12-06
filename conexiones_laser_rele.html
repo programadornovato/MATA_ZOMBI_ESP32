@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>AgroLaser AI - Conexiones del laser con modulo de rele</title>
+<title>ZombiLaser AI - Conexiones del laser con modulo de rele</title>
 <style>
   html,body{margin:0;background:#fff}
   svg{display:block;width:100%;height:auto;max-width:1200px;margin:0 auto}
@@ -10,12 +10,12 @@
 </style>
 </head>
 <body>
-<svg viewBox="0 0 1200 860" role="img" aria-label="Conexiones: fuente de 5 V a ESP32-CAM, modulo de rele y COM del rele; IO13 al IN del rele; NO del rele al pin S del laser KY-008; pin menos del laser a GND" font-family="Segoe UI, Arial, sans-serif">
+<svg viewBox="0 0 1200 860" role="img" aria-label="Conexiones: fuente de 5 V a ESP32-CAM, modulo de rele y COM del rele; IO13 al IN del rele con resistencia de 10 kilo-ohm de IO13 a GND; NO del rele al pin S del laser KY-008; pin menos del laser a GND" font-family="Segoe UI, Arial, sans-serif">
   <rect width="1200" height="860" fill="#fbfbf8"/>
 
   <!-- Titulo -->
-  <text x="40" y="44" font-size="26" font-weight="700" fill="#111">AGROLASER <tspan fill="#d6242f">AI</tspan> · Conexión del láser KY-008 con módulo de relé</text>
-  <text x="40" y="70" font-size="14" fill="#555">Relé que se activa con señal BAJA · láser en GPIO 13 (GPIO 12 impide el arranque) · fuente de 5 V 2 A con tierra común</text>
+  <text x="40" y="44" font-size="26" font-weight="700" fill="#111">ZOMBILASER <tspan fill="#d6242f">AI</tspan> · Conexión del láser KY-008 con módulo de relé</text>
+  <text x="40" y="70" font-size="14" fill="#555">Láser en GPIO 13 con resistencia de 10 kΩ a GND (GPIO 12 impide el arranque) · fuente de 5 V 2 A con tierra común</text>
 
   <!-- ===== RIELES ===== -->
   <line x1="40" y1="120" x2="1160" y2="120" stroke="#d62828" stroke-width="5"/>
@@ -96,8 +96,20 @@
   <polyline points="922,430 890,430 890,720" fill="none" stroke="#222" stroke-width="4"/>
   <circle cx="380" cy="720" r="6" fill="#222"/><circle cx="492" cy="720" r="6" fill="#222"/><circle cx="890" cy="720" r="6" fill="#222"/>
 
-  <!-- IO13 -> IN -->
+  <!-- IO13 -> IN, con 10k a GND -->
   <line x1="308" y1="480" x2="502" y2="480" stroke="#e0a400" stroke-width="4"/>
+  <circle cx="415" cy="480" r="6" fill="#e0a400"/>
+  <line x1="415" y1="480" x2="415" y2="545" stroke="#e0a400" stroke-width="4"/>
+  <rect x="404" y="545" width="22" height="80" rx="8" fill="#e8d3a8" stroke="#8a6d3b" stroke-width="2"/>
+  <rect x="404" y="560" width="22" height="7" fill="#8b4513"/>
+  <rect x="404" y="573" width="22" height="7" fill="#111"/>
+  <rect x="404" y="586" width="22" height="7" fill="#ff8c00"/>
+  <rect x="404" y="603" width="22" height="7" fill="#c9a227"/>
+  <line x1="415" y1="625" x2="415" y2="720" stroke="#222" stroke-width="4"/>
+  <circle cx="415" cy="720" r="6" fill="#222"/>
+  <text x="430" y="580" font-size="14" font-weight="700" fill="#111">10 kΩ</text>
+  <text x="430" y="597" font-size="10.5" fill="#555">café-negro</text>
+  <text x="430" y="610" font-size="10.5" fill="#555">-naranja</text>
 
   <!-- NO -> S -->
   <polyline points="780,481 860,481 860,330 922,330" fill="none" stroke="#2a9d3a" stroke-width="4"/>
@@ -115,13 +127,13 @@
   <g font-size="12.5" fill="#222">
     <text x="524" y="598" font-weight="700">Importante</text>
     <text x="524" y="618">• Usa el borne NO, nunca NC.</text>
-    <text x="524" y="636">• Sin resistencia de 10 kΩ: el relé ya mantiene IN en alto.</text>
+    <text x="524" y="636">• Resistencia de 10 kΩ entre IO13 y GND: necesaria.</text>
     <text x="524" y="654">• No uses GPIO 12: con el relé la placa no arranca.</text>
     <text x="524" y="672">• Todas las tierras (GND) unidas a la fuente.</text>
     <text x="524" y="690">• Prueba el módulo antes: S a 5 V y − a GND debe encender.</text>
   </g>
 
-  <text x="40" y="840" font-size="12" fill="#888">Autor: Programador Novato · AgroLaser AI · Detecta la maleza, protege el cultivo.</text>
+  <text x="40" y="840" font-size="12" fill="#888">Autor: Programador Novato · ZombiLaser AI · Detecta al zombie, protege a los demás.</text>
 </svg>
 </body>
 </html>

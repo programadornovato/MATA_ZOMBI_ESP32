@@ -1,14 +1,14 @@
 /*
   =====================================================================
-   AGROLASER AI  -  Agricultura inteligente con ESP32-CAM
-   "Detecta la maleza, protege el cultivo."
+   ZOMBILASER AI  -  Cazador de zombies con ESP32-CAM
+   "Detecta al zombie, protege a los demas."
    Autor: Programador Novato
   =====================================================================
 
    QUE HACE
-   - La ESP32-CAM AI Thinker (OV2640) crea su red Wi-Fi "AgroLaserAI".
+   - La ESP32-CAM AI Thinker (OV2640) crea su red Wi-Fi "ZombiLaserAI".
      En http://192.168.4.1/ hay una aplicacion web con:
-       * video en vivo con las plantas marcadas,
+       * video en vivo con las figuras marcadas,
        * buscador de redes Wi-Fi para conectarse al internet de casa,
        * configuracion de la IA, contadores y controles.
    - Reconocimiento REAL con inteligencia artificial:
@@ -16,16 +16,20 @@
          internet y una clave de API de DeepSeek).
        * Opcional: modelo FOMO de Edge Impulse dentro del chip
          (poner USAR_EDGE_IMPULSE en 1).
-   - Sigue cada planta con un ID (seguimiento por centroides) y cuenta
-     maleza y cultivo una sola vez por planta.
-   - Senala la maleza confirmada en la mira con el laser KY-008 (rele en GPIO 13).
+   - El campo "Objetivo" de la pagina (por defecto "zombie") dice que se
+     va a eliminar; todo lo demas queda protegido.
+   - Sigue cada figura con un ID (seguimiento por centroides) y cuenta
+     zombies y protegidos una sola vez por figura.
+   - Senala al zombie confirmado en la mira con el laser KY-008 (rele en GPIO 13).
 
    SEGURIDAD (LEER)
    - El laser KY-008 arranca siempre DESARMADO; se arma desde la pagina.
-     Solo dispara un pulso corto a maleza confirmada en la mira (centro)
-     y nunca si hay cultivo en ella. Requiere una cubierta que contenga
+     Solo dispara un pulso corto a un zombie confirmado en la mira (centro)
+     y nunca si hay algo protegido en ella. Las personas y animales reales
+     (aunque esten disfrazados) siempre son "protegido": usa figuras,
+     munecos o imagenes impresas como zombies. Nunca apuntes a los ojos. Requiere una cubierta que contenga
      el haz (ver README.md).
-   - El laser NUNCA se usa para quemar ni destruir plantas.
+   - El laser NUNCA se usa para quemar ni danar nada.
    - El laser permanece APAGADO al arrancar, al reiniciar y ante cualquier
      error. Un vigilante independiente lo apaga si la IA o el programa
      dejan de funcionar.
@@ -77,15 +81,15 @@
     #error "Edge Impulse necesita el core esp32 2.x o superior."
   #endif
   #include "img_converters.h"
-  #if __has_include(<AgroLaserAI_inferencing.h>)
-    #include <AgroLaserAI_inferencing.h>
+  #if __has_include(<ZombiLaserAI_inferencing.h>)
+    #include <ZombiLaserAI_inferencing.h>
     #include "edge-impulse-sdk/dsp/image/image.hpp"
     #if !defined(EI_CLASSIFIER_OBJECT_DETECTION) || (EI_CLASSIFIER_OBJECT_DETECTION != 1)
       #error "El modelo debe ser de DETECCION DE OBJETOS (FOMO), no de clasificacion."
     #endif
   #else
     #error "Falta la libreria de Edge Impulse. Instala el .zip o pon USAR_EDGE_IMPULSE en 0 para usar DeepSeek."
-    #include <AgroLaserAI_inferencing.h>   // detiene la compilacion aqui
+    #include <ZombiLaserAI_inferencing.h>   // detiene la compilacion aqui
   #endif
 #endif
 
@@ -96,10 +100,13 @@
 // =====================================================================
 
 // Red Wi-Fi propia (siempre activa). Entrar a http://192.168.4.1/
-const char* AP_SSID     = "AgroLaserAI";
+const char* AP_SSID     = "ZombiLaserAI";
 const char* AP_PASSWORD = "12345678";     // minimo 8 caracteres. Cambiala.
-// En la red de casa tambien responde en http://agrolaser.local/
-const char* NOMBRE_LOCAL = "agrolaser";
+// En la red de casa tambien responde en http://zombilaser.local/
+const char* NOMBRE_LOCAL = "zombilaser";
+// Nombre del espacio en la memoria (NVS) donde se guardan la red de casa y la
+// clave de API. Se deja el nombre del proyecto original para no perderlas.
+const char* NVS_NOMBRE   = "agrolaser";
 
 // IA en la nube. Proveedores compatibles:
 //   "deepseek"   -> clave de platform.deepseek.com  (empieza con "sk-")
@@ -112,7 +119,7 @@ const char* MODELO_DEEPSEEK_DEFECTO   = "deepseek-flash";
 const char* MODELO_OPENROUTER_DEFECTO = "deepseek/deepseek-v4.1-flash";
 const char* URL_DEEPSEEK              = "https://api.deepseek.com/chat/completions";
 const char* URL_OPENROUTER            = "https://openrouter.ai/api/v1/chat/completions";
-const char* CULTIVO_DEFECTO           = "maiz";
+const char* OBJETIVO_DEFECTO           = "zombie";   // OBJETIVO a eliminar (lo demas se protege)
 const uint32_t INTERVALO_IA_MS      = 1500;   // pausa minima entre consultas (controla el gasto)
 const uint16_t ESPERA_IA_MS         = 25000;  // tiempo maximo esperando la respuesta del modelo
 const int32_t  CONEXION_IA_MS       = 10000;  // tiempo maximo para conectar (TLS)
@@ -129,8 +136,8 @@ const int PIN_FLASH = 4;                  // LED blanco integrado: siempre apaga
 // Se cambio de GPIO 12 a GPIO 13 porque GPIO 12 es pin de arranque: la entrada
 // IN del rele lo mantenia en alto y la ESP32-CAM no arrancaba. GPIO 13 no
 // interviene en el arranque (no usar la tarjeta SD).
-// Reglas: solo dispara con maleza confirmada en la mira y sin cultivo en ella,
-// un pulso corto por maleza, y se apaga ante cualquier error.
+// Reglas: solo dispara con un zombie confirmado en la mira y sin nada protegido
+// en ella, un pulso corto por zombie, y se apaga ante cualquier error.
 const int      PIN_LASER            = 13;
 // Tipo de rele: true = se activa con senal BAJA (la mayoria de modulos de 1 canal
 // con optoacoplador; su IN queda en alto solo). false = se activa con senal ALTA.
@@ -143,12 +150,13 @@ const uint32_t LASER_PRUEBA_MS      = 500;            // boton "Probar laser" (p
 const uint32_t LASER_ARMADO_MAX_MS  = 10UL * 60000UL; // se desarma solo a los 10 min
 // true: "Armar laser" viene marcado por defecto. Se arma al iniciar (si la camara
 // esta lista) y otra vez cada vez que se activa el analisis IA. Aun armado,
-// solo dispara con la IA activa y maleza confirmada en la mira.
+// solo dispara con la IA activa y un zombie confirmado en la mira.
 const bool     LASER_ARMADO_POR_DEFECTO = true;
 
 // Etiquetas (las mismas que en Edge Impulse / las que devuelve DeepSeek)
-const char* ETIQUETA_MALEZA  = "maleza";
-const char* ETIQUETA_CULTIVO = "cultivo";
+// Internamente CLASE_ZOMBIE = objetivo (zombie) y CLASE_PROTEGIDO = protegido.
+const char* ETIQUETA_ZOMBIE  = "objetivo";
+const char* ETIQUETA_PROTEGIDO = "protegido";
 
 #if USAR_EDGE_IMPULSE
 float umbralConfianza = 0.60f;
@@ -310,7 +318,7 @@ p/SgguMh1YQdc4acLa/KNJvxn7kjNuK8YAOdgLOaVsjh4rsUecrNIdSUtUlD
 // =====================================================================
 // TIPOS (antes de cualquier funcion por el preprocesador de Arduino)
 // =====================================================================
-enum ClasePlanta : uint8_t { CLASE_MALEZA = 0, CLASE_CULTIVO = 1, CLASE_OTRA = 2 };
+enum ClaseFigura : uint8_t { CLASE_ZOMBIE = 0, CLASE_PROTEGIDO = 1, CLASE_OTRA = 2 };
 
 struct Deteccion {
   int16_t x, y, w, h;     // en coordenadas de la imagen 320x240
@@ -318,7 +326,7 @@ struct Deteccion {
   uint8_t clase;
   uint16_t id;
   bool confirmada;
-  bool enCentro;          // su tallo esta dentro del circulo de mira
+  bool enCentro;          // su torso esta dentro del circulo de mira
   char etiqueta[20];
 };
 
@@ -330,8 +338,8 @@ struct Pista {
   uint16_t visto;
   uint8_t perdido;
   bool confirmada;
-  bool blancoContado;     // ya se conto como "maleza alcanzada en la mira"
-  char nombre[20];        // especie segun la IA (maiz, trebol...)
+  bool blancoContado;     // ya se conto como "zombie alcanzado en la mira"
+  char nombre[20];        // que es segun la IA (zombie, persona...)
 };
 
 #define MAX_DET    24
@@ -351,25 +359,25 @@ int numDetecciones = 0;
 Pista pistas[MAX_PISTAS];
 uint16_t siguienteId = 1;
 
-uint32_t totalMaleza = 0, totalCultivo = 0, totalInferencias = 0;
-int malezaEnVista = 0, cultivoEnVista = 0;
+uint32_t totalZombie = 0, totalProtegido = 0, totalInferencias = 0;
+int zombieEnVista = 0, protegidoEnVista = 0;
 float fps = 0;
 int msInferencia = 0;
 int recorteX = 0, recorteY = 0, recorteW = CAM_ANCHO, recorteH = CAM_ALTO;
 bool pedidoReinicio = false;
 
 // PUNTO DE MIRA = centro exacto de la imagen (hacia donde apuntaria el laser).
-// El indicador solo "dispara" si una maleza CONFIRMADA tiene su tallo dentro
-// del circulo de mira, la IA confirma que en el centro hay maleza y NINGUN
-// cultivo ocupa la mira (protege el cultivo).
+// El indicador solo "dispara" si un zombie CONFIRMADO tiene su torso dentro
+// del circulo de mira, la IA confirma que en el centro hay un zombie y NADA
+// protegido ocupa la mira (protege a los demas).
 float toleranciaCentro = 0.07f;      // radio del circulo: fraccion del ancho (0.07 x 320 = 22 px)
 bool soloCentro = true;              // ignorar todo lo que este fuera de la mira
-volatile bool enElBlanco = false;    // hay maleza en la mira y se puede "disparar"
-bool centroBloqueado = false;        // hay cultivo en la mira: no se dispara
-uint16_t idEnBlanco = 0;             // ID de la maleza que esta en la mira
+volatile bool enElBlanco = false;    // hay un zombie en la mira y se puede "disparar"
+bool centroBloqueado = false;        // hay algo protegido en la mira: no se dispara
+uint16_t idEnBlanco = 0;             // ID del zombie que esta en la mira
 char centroSegunIA[12] = "?";        // lo que la IA dice que hay en el centro exacto
-char nombreEnMira[20] = "";          // especie de la planta en la mira (maiz, trebol...)
-uint32_t totalEnBlanco = 0;          // malezas distintas que llegaron a la mira
+char nombreEnMira[20] = "";          // que hay en la mira (zombie, persona...)
+uint32_t totalEnBlanco = 0;          // zombies distintos que llegaron a la mira
 
 // Estado del laser (nunca se guarda: al arrancar siempre esta desarmado)
 volatile bool laserArmado = false;
@@ -378,7 +386,7 @@ volatile bool laserPorPrueba = false;
 volatile uint32_t laserDesdeMs = 0;
 uint32_t laserArmadoDesdeMs = 0;
 uint32_t pruebaLaserHasta = 0;
-uint16_t idDisparo = 0;              // maleza a la que ya se disparo (un pulso por maleza)
+uint16_t idDisparo = 0;              // zombie al que ya se disparo (un pulso por zombie)
 uint32_t totalDisparos = 0;
 
 // Errores: cualquiera de los dos apaga el laser
@@ -404,14 +412,14 @@ char *bufResp = NULL;                // respuesta de la IA
 
 volatile uint32_t ultimaInferenciaOkMs = 0;
 volatile uint32_t ultimoLatidoLoop = 0;
-volatile uint32_t ultimaMalezaMs = 0;
+volatile uint32_t ultimoZombieMs = 0;
 
 // Configuracion de IA (guardada en memoria NVS)
 bool iaActiva = false;               // apagado por defecto: no gasta saldo hasta activarlo
 char proveedorIA[16] = "";           // "deepseek" u "openrouter"
 char claveApi[200] = "";
 char modeloIA[48] = "";
-char cultivoIA[48] = "";
+char objetivoIA[48] = "";
 uint32_t consultasIA = 0;
 
 // Progreso del envio a la IA (se muestra en la pagina)
@@ -557,8 +565,8 @@ static void ajustarModelo(const char *prov, char *modelo, size_t n) {
 }
 
 static uint8_t claseDeEtiqueta(const char *e) {
-  if (strcasecmp(e, ETIQUETA_MALEZA) == 0)  return CLASE_MALEZA;
-  if (strcasecmp(e, ETIQUETA_CULTIVO) == 0) return CLASE_CULTIVO;
+  if (strcasecmp(e, ETIQUETA_ZOMBIE) == 0)  return CLASE_ZOMBIE;
+  if (strcasecmp(e, ETIQUETA_PROTEGIDO) == 0) return CLASE_PROTEGIDO;
   return CLASE_OTRA;
 }
 
@@ -577,10 +585,10 @@ bool armarLaser(const char *origen) {
     registrarLog("[LASER] No se puede armar (%s): hay un error del sistema o la camara no esta lista", origen);
     return false;
   }
-  if (!laserArmado) idDisparo = idEnBlanco;   // no dispara a la maleza que ya estaba en la mira
+  if (!laserArmado) idDisparo = idEnBlanco;   // no dispara al zombie que ya estaba en la mira
   laserArmado = true;
   laserArmadoDesdeMs = millis();
-  registrarLog("[LASER] ARMADO (%s). Se desarma solo en 10 min. Disparo solo con maleza confirmada en la mira", origen);
+  registrarLog("[LASER] ARMADO (%s). Se desarma solo en 10 min. Disparo solo con zombie confirmado en la mira", origen);
   return true;
 }
 
@@ -671,7 +679,7 @@ void ponerFase(const char *fmt, ...) {
 }
 
 // Decide el laser. Se llama desde loop() con mutexEstado tomado.
-// Solo dispara con maleza EN LA MIRA (centro), nunca por maleza en otro lugar.
+// Solo dispara con un zombie EN LA MIRA (centro), nunca por un zombie en otro lugar.
 void actualizarLaser() {
   uint32_t ahora = millis();
   bool resultadoReciente = ultimaInferenciaOkMs != 0 &&
@@ -686,7 +694,7 @@ void actualizarLaser() {
     if (!laserArmado) motivo = "desarmado";
     else if (hayError) motivo = "hay un error";
     else if (laserPorPrueba) { if (!pruebaL) motivo = "fin de la prueba"; }
-    else if (!objetivo) motivo = "la maleza ya no esta en la mira";
+    else if (!objetivo) motivo = "el zombie ya no esta en la mira";
     else if (idEnBlanco != idDisparo) motivo = "cambio de objetivo";
     else if (ahora - laserDesdeMs >= LASER_PULSO_MS) motivo = "pulso completo";
     if (motivo) {
@@ -705,7 +713,7 @@ void actualizarLaser() {
       idDisparo = idEnBlanco;
       totalDisparos++;
       escribirLaser(true);
-      registrarLog("[LASER] DISPARO #%lu a maleza #%u (%s) en el centro", (unsigned long)totalDisparos,
+      registrarLog("[LASER] DISPARO #%lu a zombie #%u (%s) en el centro", (unsigned long)totalDisparos,
                    idEnBlanco, nombreEnMira[0] ? nombreEnMira : "?");
     }
   }
@@ -842,22 +850,24 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
 // MOTOR IA 2: DEEPSEEK VISION (en la nube)
 // =====================================================================
 static const char PROMPT_FMT[] =
-  "Eres el sistema de vision de AgroLaser AI. La foto viene de una camara que mira hacia el suelo "
-  "de un cultivo de %s. Localiza cada planta individual visible y clasificala como "
-  "\\\"cultivo\\\" si es una planta de %s, o \\\"maleza\\\" si es cualquier otra planta. "
-  "Ignora tierra, piedras, sombras, manos y objetos. "
-  "Para cada planta, x,y debe ser el punto EXACTO donde nace el tallo (el centro de la roseta de hojas), "
-  "porque ahi se apunta: se lo mas preciso posible. w,h son el ancho y alto de toda la planta. "
+  "Eres el sistema de vision de un juego de laser contra zombies. La foto viene de una camara fija. "
+  "El OBJETIVO a eliminar es: %s. Localiza cada figura individual visible (personajes, figuras, munecos, "
+  "dibujos o fotos impresas) y clasificala como \\\"objetivo\\\" si es un %s, o \\\"protegido\\\" si es "
+  "cualquier otra cosa. REGLA DE SEGURIDAD: cualquier persona real y viva (aunque este disfrazada o maquillada "
+  "de zombie), y cualquier animal real, SIEMPRE es \\\"protegido\\\". "
+  "Ignora el fondo, paredes, piso, sombras y objetos sin forma de personaje. "
+  "Para cada figura, x,y debe ser el punto EXACTO del centro de su torso (pecho), nunca la cabeza, "
+  "porque ahi se apunta: se lo mas preciso posible. w,h son el ancho y alto de toda la figura. "
   "Ademas, en \\\"centro\\\" indica que hay exactamente en el punto central de la imagen (x=0.5, y=0.5): "
-  "\\\"maleza\\\", \\\"cultivo\\\" o \\\"nada\\\". "
-  "En \\\"n\\\" escribe el nombre comun en espanol de la especie de cada planta, en minusculas y sin acentos "
-  "(por ejemplo maiz, frijol, trigo, trebol, diente de leon, quelite, pasto, verdolaga); "
-  "si no reconoces la especie escribe \\\"desconocida\\\". "
+  "\\\"objetivo\\\", \\\"protegido\\\" o \\\"nada\\\". "
+  "En \\\"n\\\" escribe en espanol que es cada figura, en minusculas y sin acentos "
+  "(por ejemplo zombie, persona, perro, muneco, robot); "
+  "si no lo reconoces escribe \\\"desconocido\\\". "
   "Responde SOLO con JSON valido, sin texto adicional, con este formato exacto: "
-  "{\\\"centro\\\":\\\"nada\\\",\\\"plantas\\\":[{\\\"t\\\":\\\"maleza\\\",\\\"n\\\":\\\"diente de leon\\\",\\\"x\\\":0.50,\\\"y\\\":0.40,\\\"w\\\":0.10,\\\"h\\\":0.12,\\\"p\\\":0.90}]} "
+  "{\\\"centro\\\":\\\"nada\\\",\\\"figuras\\\":[{\\\"t\\\":\\\"objetivo\\\",\\\"n\\\":\\\"zombie\\\",\\\"x\\\":0.50,\\\"y\\\":0.40,\\\"w\\\":0.10,\\\"h\\\":0.12,\\\"p\\\":0.90}]} "
   "con x,y,w,h normalizados de 0 a 1 respecto a la imagen (0,0 es la esquina superior izquierda) "
-  "y p tu confianza de 0 a 1. Si no hay plantas responde {\\\"centro\\\":\\\"nada\\\",\\\"plantas\\\":[]}. "
-  "Maximo 20 plantas.";
+  "y p tu confianza de 0 a 1. Si no hay figuras responde {\\\"centro\\\":\\\"nada\\\",\\\"figuras\\\":[]}. "
+  "Maximo 20 figuras.";
 
 // strcasestr sencillo (no existe en todas las versiones del core).
 static const char *strcasestr_simple(const char *h, const char *n) {
@@ -934,9 +944,9 @@ static bool leerNumero(const char *obj, const char *clave, float *v) {
   return true;
 }
 
-// Convierte la respuesta {"plantas":[...]} en detecciones.
-static int parsearPlantas(const char *txt, Deteccion *det, float umbral) {
-  const char *p = strstr(txt, "\"plantas\"");
+// Convierte la respuesta {"figuras":[...]} en detecciones.
+static int parsearFiguras(const char *txt, Deteccion *det, float umbral) {
+  const char *p = strstr(txt, "\"figuras\"");
   p = p ? strchr(p, '[') : strchr(txt, '[');
   if (!p) return -1;
   p++;
@@ -983,16 +993,16 @@ static int parsearPlantas(const char *txt, Deteccion *det, float umbral) {
     d.h = (int16_t)hh;
     d.conf = conf;
     d.clase = claseDeEtiqueta(tipo);
-    char especie[20] = "";
-    if (!extraerCadena(obj, "n", especie, sizeof(especie))) extraerCadena(obj, "nombre", especie, sizeof(especie));
-    for (char *c = especie; *c; c++) *c = tolower((unsigned char)*c);
-    // etiqueta = especie (maiz, trebol...); si no la dio, la clase (cultivo/maleza)
-    copiarTexto(d.etiqueta, especie[0] ? especie : (tipo[0] ? tipo : "?"), sizeof(d.etiqueta));
+    char queEs[20] = "";
+    if (!extraerCadena(obj, "n", queEs, sizeof(queEs))) extraerCadena(obj, "nombre", queEs, sizeof(queEs));
+    for (char *c = queEs; *c; c++) *c = tolower((unsigned char)*c);
+    // etiqueta = que es (zombie, persona...); si no la dio, la clase (objetivo/protegido)
+    copiarTexto(d.etiqueta, queEs[0] ? queEs : (tipo[0] ? tipo : "?"), sizeof(d.etiqueta));
   }
   return n;
 }
 
-// Envia la foto al proveedor de IA y devuelve el numero de plantas o -1 si fallo.
+// Envia la foto al proveedor de IA y devuelve el numero de figuras o -1 si fallo.
 // Cada paso queda en faseIA para que la pagina muestre el progreso.
 int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, size_t nmsg) {
   static WiFiClientSecure cliente;   // conexion nueva en cada consulta
@@ -1003,12 +1013,12 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
   }
 
   // Copia de la configuracion
-  char clave[200], modelo[48], cultivo[48], prov[16];
+  char clave[200], modelo[48], objetivo[48], prov[16];
   xSemaphoreTake(mutexEstado, portMAX_DELAY);
   copiarTexto(prov, proveedorIA, sizeof(prov));
   copiarTexto(clave, claveApi, sizeof(clave));
   copiarTexto(modelo, modeloIA, sizeof(modelo));
-  copiarTexto(cultivo, cultivoIA, sizeof(cultivo));
+  copiarTexto(objetivo, objetivoIA, sizeof(objetivo));
   float umbral = umbralConfianza;
   ultimoKbFoto = (int)((len + 1023) / 1024);
   xSemaphoreGive(mutexEstado);
@@ -1017,8 +1027,8 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
 
   // 1) Preparar la peticion: instrucciones + imagen en base64
   ponerFase("1/4 Preparando foto (%u KB)", (unsigned)((len + 1023) / 1024));
-  char cultivoEsc[100] = "", modeloEsc[100] = "";
-  agregarJson(cultivoEsc, sizeof(cultivoEsc), 0, cultivo);
+  char objetivoEsc[100] = "", modeloEsc[100] = "";
+  agregarJson(objetivoEsc, sizeof(objetivoEsc), 0, objetivo);
   agregarJson(modeloEsc, sizeof(modeloEsc), 0, modelo);
   // Opcion "no pensar" (se deja de enviar si el proveedor/modelo la rechaza)
   static bool sinPensarRechazado[2] = { false, false };
@@ -1029,7 +1039,7 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
   k = agregar(bufCuerpo, CUERPO_MAX, k,
       "{\"model\":\"%s\",\"temperature\":0,\"max_tokens\":%d,\"stream\":false,%s"
       "\"messages\":[{\"role\":\"system\",\"content\":\"", modeloEsc, MAX_TOKENS_IA, sinPensar);
-  k = agregar(bufCuerpo, CUERPO_MAX, k, PROMPT_FMT, cultivoEsc, cultivoEsc);
+  k = agregar(bufCuerpo, CUERPO_MAX, k, PROMPT_FMT, objetivoEsc, objetivoEsc);
   k = agregar(bufCuerpo, CUERPO_MAX, k,
       "\"},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":"
       "\"Analiza esta imagen y responde solo con el JSON.\"},"
@@ -1101,9 +1111,9 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
   ponerFase("3/4 Enviando %u KB y esperando a la IA (%s)", (unsigned)(k / 1024), modelo);
   char cab[420];
   int nc = snprintf(cab, sizeof(cab),
-      "POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: AgroLaserAI\r\nAccept: application/json\r\n"
+      "POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: ZombiLaserAI\r\nAccept: application/json\r\n"
       "Content-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n%s",
-      ruta, host, (unsigned)k, openrouter ? "X-Title: AgroLaser AI\r\n" : "");
+      ruta, host, (unsigned)k, openrouter ? "X-Title: ZombiLaser AI\r\n" : "");
   bool envioOk = cliente.write((const uint8_t *)cab, nc) == (size_t)nc;
   envioOk = envioOk && cliente.print("Authorization: Bearer ") > 0;
   envioOk = envioOk && cliente.write((const uint8_t *)clave, strlen(clave)) == strlen(clave);
@@ -1226,7 +1236,7 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
     registrarLargo("[IA] Inicio de la respuesta:", resp.c_str(), 600);
     return -1;
   }
-  int n = parsearPlantas(texto, det, umbral);
+  int n = parsearFiguras(texto, det, umbral);
   if (n < 0) {
     snprintf(msg, nmsg, "%s no respondio en JSON", nombre);
     registrarLargo("[IA] Texto no valido:", texto, 480);
@@ -1246,10 +1256,10 @@ int analizarImagen(const uint8_t *jpg, size_t len, Deteccion *det, char *msg, si
 #endif
 
 // =====================================================================
-// SEGUIMIENTO DE PLANTAS (se llama con mutexEstado tomado)
+// SEGUIMIENTO DE FIGURAS (se llama con mutexEstado tomado)
 // =====================================================================
 // Une cada deteccion con la pista mas cercana de la MISMA clase. Una
-// planta se cuenta una sola vez, al confirmarse tras FRAMES_CONFIRMAR.
+// figura se cuenta una sola vez, al confirmarse tras FRAMES_CONFIRMAR.
 void actualizarSeguimiento() {
   bool pistaUsada[MAX_PISTAS] = {0};
   bool detUsada[MAX_DET] = {0};
@@ -1277,8 +1287,8 @@ void actualizarSeguimiento() {
     copiarTexto(pt.nombre, d.etiqueta, sizeof(pt.nombre));
     if (!pt.confirmada && pt.visto >= FRAMES_CONFIRMAR) {
       pt.confirmada = true;
-      if (pt.clase == CLASE_MALEZA)  { totalMaleza++;  registrarLog("[SEGUIMIENTO] Maleza #%u confirmada: %s (total %lu)", pt.id, pt.nombre, (unsigned long)totalMaleza); }
-      if (pt.clase == CLASE_CULTIVO) { totalCultivo++; registrarLog("[SEGUIMIENTO] Cultivo #%u confirmado: %s (total %lu)", pt.id, pt.nombre, (unsigned long)totalCultivo); }
+      if (pt.clase == CLASE_ZOMBIE)  { totalZombie++;  registrarLog("[SEGUIMIENTO] Zombie #%u confirmado: %s (total %lu)", pt.id, pt.nombre, (unsigned long)totalZombie); }
+      if (pt.clase == CLASE_PROTEGIDO) { totalProtegido++; registrarLog("[SEGUIMIENTO] Protegido #%u confirmado: %s (total %lu)", pt.id, pt.nombre, (unsigned long)totalProtegido); }
     }
     d.id = pt.id;
     d.confirmada = pt.confirmada;
@@ -1313,24 +1323,24 @@ void actualizarSeguimiento() {
     copiarTexto(pt.nombre, detecciones[i].etiqueta, sizeof(pt.nombre));
     pt.confirmada = (FRAMES_CONFIRMAR <= 1);
     if (pt.confirmada) {
-      if (pt.clase == CLASE_MALEZA)  totalMaleza++;
-      if (pt.clase == CLASE_CULTIVO) totalCultivo++;
+      if (pt.clase == CLASE_ZOMBIE)  totalZombie++;
+      if (pt.clase == CLASE_PROTEGIDO) totalProtegido++;
     }
     detecciones[i].id = pt.id;
     detecciones[i].confirmada = pt.confirmada;
   }
 
-  malezaEnVista = cultivoEnVista = 0;
+  zombieEnVista = protegidoEnVista = 0;
   for (int p = 0; p < MAX_PISTAS; p++) {
     if (!pistas[p].activa || !pistas[p].confirmada || pistas[p].perdido) continue;
-    if (pistas[p].clase == CLASE_MALEZA)  malezaEnVista++;
-    if (pistas[p].clase == CLASE_CULTIVO) cultivoEnVista++;
+    if (pistas[p].clase == CLASE_ZOMBIE)  zombieEnVista++;
+    if (pistas[p].clase == CLASE_PROTEGIDO) protegidoEnVista++;
   }
 }
 
 static void limpiarDetecciones() {
   numDetecciones = 0;
-  malezaEnVista = cultivoEnVista = 0;
+  zombieEnVista = protegidoEnVista = 0;
   if (enElBlanco) registrarLog("[MIRA] Sin datos de IA: se cancela el blanco");
   enElBlanco = false;
   centroBloqueado = false;
@@ -1340,7 +1350,7 @@ static void limpiarDetecciones() {
 
 // Copia las detecciones nuevas marcando cuales estan en la mira (centro).
 // Con soloCentro activo se descarta todo lo que este fuera de la mira,
-// salvo un cultivo que cubra el centro (se muestra como proteccion).
+// salvo algo protegido que cubra el centro (se muestra como proteccion).
 // Se llama con mutexEstado tomado.
 static void prepararDeteccionesMira(const Deteccion *nuevas, int n) {
   const float cxm = CAM_ANCHO / 2.0f, cym = CAM_ALTO / 2.0f;
@@ -1351,7 +1361,7 @@ static void prepararDeteccionesMira(const Deteccion *nuevas, int n) {
     float dx = d.x + d.w / 2.0f - cxm, dy = d.y + d.h / 2.0f - cym;
     d.enCentro = sqrtf(dx * dx + dy * dy) <= radio;
     bool cubreCentro = cxm >= d.x && cxm <= d.x + d.w && cym >= d.y && cym <= d.y + d.h;
-    if (soloCentro && !d.enCentro && !(d.clase == CLASE_CULTIVO && cubreCentro)) continue;
+    if (soloCentro && !d.enCentro && !(d.clase == CLASE_PROTEGIDO && cubreCentro)) continue;
     d.id = 0;
     d.confirmada = false;
     detecciones[m++] = d;
@@ -1359,39 +1369,36 @@ static void prepararDeteccionesMira(const Deteccion *nuevas, int n) {
   numDetecciones = m;
 }
 
-// Decide si hay maleza en el blanco despues del seguimiento.
+// Decide si hay un zombie en el blanco despues del seguimiento.
 // Se llama con mutexEstado tomado.
 static void decidirMira() {
   static int motivoAnterior = -1;
-  bool iaDiceCultivo = strcmp(centroSegunIA, "cultivo") == 0;
-  bool iaCoincide = strcmp(centroSegunIA, "?") == 0 || strcmp(centroSegunIA, "maleza") == 0;
+  bool iaDiceProtegido = strcmp(centroSegunIA, ETIQUETA_PROTEGIDO) == 0;
+  bool iaCoincide = strcmp(centroSegunIA, "?") == 0 || strcmp(centroSegunIA, ETIQUETA_ZOMBIE) == 0;
   uint16_t id = 0;
-  bool hayCultivo = iaDiceCultivo;
-  char nomCultivo[20] = "", nomMaleza[20] = "";
+  bool hayProtegido = iaDiceProtegido;
+  char nomProtegido[20] = "", nomZombie[20] = "";
   for (int i = 0; i < numDetecciones; i++) {
     const Deteccion &d = detecciones[i];
     if (!d.enCentro) continue;
-    if (d.clase == CLASE_CULTIVO) {
-      hayCultivo = true;
-      if (!nomCultivo[0]) copiarTexto(nomCultivo, d.etiqueta, sizeof(nomCultivo));
+    if (d.clase == CLASE_PROTEGIDO) {
+      hayProtegido = true;
+      if (!nomProtegido[0]) copiarTexto(nomProtegido, d.etiqueta, sizeof(nomProtegido));
     }
-    if (d.clase == CLASE_MALEZA && d.confirmada && !id) {
+    if (d.clase == CLASE_ZOMBIE && d.confirmada && !id) {
       id = d.id;
-      copiarTexto(nomMaleza, d.etiqueta, sizeof(nomMaleza));
+      copiarTexto(nomZombie, d.etiqueta, sizeof(nomZombie));
     }
   }
-#if !USAR_EDGE_IMPULSE
-  if (hayCultivo && !nomCultivo[0]) copiarTexto(nomCultivo, cultivoIA, sizeof(nomCultivo));
-#endif
-  if (hayCultivo && !nomCultivo[0]) copiarTexto(nomCultivo, "cultivo", sizeof(nomCultivo));
-  copiarTexto(nombreEnMira, hayCultivo ? nomCultivo : nomMaleza, sizeof(nombreEnMira));
+  if (hayProtegido && !nomProtegido[0]) copiarTexto(nomProtegido, "protegido", sizeof(nomProtegido));
+  copiarTexto(nombreEnMira, hayProtegido ? nomProtegido : nomZombie, sizeof(nombreEnMira));
   bool antes = enElBlanco;
-  centroBloqueado = hayCultivo;
+  centroBloqueado = hayProtegido;
   idEnBlanco = id;
-  enElBlanco = id && !hayCultivo && iaCoincide;
+  enElBlanco = id && !hayProtegido && iaCoincide;
 
   if (enElBlanco) {
-    ultimaMalezaMs = millis();
+    ultimoZombieMs = millis();
     for (int p = 0; p < MAX_PISTAS; p++) {
       if (pistas[p].activa && pistas[p].id == id && !pistas[p].blancoContado) {
         pistas[p].blancoContado = true;
@@ -1401,13 +1408,13 @@ static void decidirMira() {
   }
 
   // Historial: solo cuando cambia la situacion
-  int motivo = enElBlanco ? 1 : (id && hayCultivo) ? 2 : (id && !iaCoincide) ? 3 : hayCultivo ? 4 : 0;
+  int motivo = enElBlanco ? 1 : (id && hayProtegido) ? 2 : (id && !iaCoincide) ? 3 : hayProtegido ? 4 : 0;
   if (motivo != motivoAnterior) {
     switch (motivo) {
-      case 1: registrarLog("[MIRA] EN EL BLANCO: maleza #%u (%s) en el centro (IA dice: %s)", id, nomMaleza, centroSegunIA); break;
-      case 2: registrarLog("[MIRA] Bloqueado: hay maleza #%u (%s) pero tambien cultivo de %s en la mira", id, nomMaleza, nomCultivo); break;
-      case 3: registrarLog("[MIRA] Maleza #%u en la mira, pero la IA dice que en el centro hay '%s': no se dispara", id, centroSegunIA); break;
-      case 4: registrarLog("[MIRA] Cultivo de %s en la mira: protegido", nomCultivo); break;
+      case 1: registrarLog("[MIRA] EN EL BLANCO: zombie #%u (%s) en el centro (IA dice: %s)", id, nomZombie, centroSegunIA); break;
+      case 2: registrarLog("[MIRA] Bloqueado: hay zombie #%u (%s) pero tambien algo protegido (%s) en la mira", id, nomZombie, nomProtegido); break;
+      case 3: registrarLog("[MIRA] Zombie #%u en la mira, pero la IA dice que en el centro hay '%s': no se dispara", id, centroSegunIA); break;
+      case 4: registrarLog("[MIRA] %s en la mira: protegido", nomProtegido); break;
       default: if (antes || motivoAnterior > 0) registrarLog("[MIRA] Mira libre (nada que senalar en el centro)"); break;
     }
     motivoAnterior = motivo;
@@ -1487,7 +1494,7 @@ void tareaIA(void *arg) {
       prepararDeteccionesMira(nuevas, n);
       if (pedidoReinicio) {
         memset(pistas, 0, sizeof(pistas));
-        totalMaleza = totalCultivo = totalInferencias = 0;
+        totalZombie = totalProtegido = totalInferencias = 0;
         totalEnBlanco = 0;
         totalDisparos = 0;
 #if !USAR_EDGE_IMPULSE
@@ -1505,10 +1512,10 @@ void tareaIA(void *arg) {
       float actual = 1000.0f / ciclo;
       fps = (fps == 0) ? actual : fps * 0.7f + actual * 0.3f;
       int nm = 0, nc = 0;
-      for (int i = 0; i < n; i++) { if (nuevas[i].clase == CLASE_MALEZA) nm++; else if (nuevas[i].clase == CLASE_CULTIVO) nc++; }
-      snprintf(estadoIA, sizeof(estadoIA), "Analizando (%d plantas en la ultima imagen)", n);
+      for (int i = 0; i < n; i++) { if (nuevas[i].clase == CLASE_ZOMBIE) nm++; else if (nuevas[i].clase == CLASE_PROTEGIDO) nc++; }
+      snprintf(estadoIA, sizeof(estadoIA), "Analizando (%d figuras en la ultima imagen)", n);
       snprintf(ultimoResultadoIA, sizeof(ultimoResultadoIA),
-               "OK en %.1f s: %d maleza, %d cultivo, %d otras", duracion / 1000.0f, nm, nc, n - nm - nc);
+               "OK en %.1f s: %d zombie, %d protegido, %d otras", duracion / 1000.0f, nm, nc, n - nm - nc);
       ultimaInferenciaOkMs = millis();
     }
     ultimoResultadoMs = millis();
@@ -1534,7 +1541,7 @@ void tareaIA(void *arg) {
 // WI-FI DE CASA (modo AP + estacion)
 // =====================================================================
 void cargarConfiguracion() {
-  prefs.begin("agrolaser", true);
+  prefs.begin(NVS_NOMBRE, true);
   copiarTexto(wifiSsid, prefs.getString("ssid", "").c_str(), sizeof(wifiSsid));
   copiarTexto(wifiPass, prefs.getString("pass", "").c_str(), sizeof(wifiPass));
   copiarTexto(claveApi, prefs.getString("clave", CLAVE_API_CODIGO).c_str(), sizeof(claveApi));
@@ -1543,7 +1550,7 @@ void cargarConfiguracion() {
   copiarTexto(proveedorIA, prefs.getString("prov", provInicial).c_str(), sizeof(proveedorIA));
   if (!esOpenRouter(proveedorIA)) copiarTexto(proveedorIA, "deepseek", sizeof(proveedorIA));
   copiarTexto(modeloIA, prefs.getString("modelo", modeloDefecto(proveedorIA)).c_str(), sizeof(modeloIA));
-  copiarTexto(cultivoIA, prefs.getString("cultivo", CULTIVO_DEFECTO).c_str(), sizeof(cultivoIA));
+  copiarTexto(objetivoIA, prefs.getString("objetivo", OBJETIVO_DEFECTO).c_str(), sizeof(objetivoIA));
   prefs.end();
   ajustarModelo(proveedorIA, modeloIA, sizeof(modeloIA));
 }
@@ -1584,7 +1591,7 @@ void manejarWifi() {
   if (recienPedido) return;
 
   // Si no conecta en 20 s se deja de intentar (reintentar sin parar
-  // molesta a la red propia AgroLaserAI). Nuevo intento cada 60 s.
+  // molesta a la red propia ZombiLaserAI). Nuevo intento cada 60 s.
   if (intentandoWifi && millis() - inicioIntentoWifi > 20000) {
     WiFi.disconnect();
     intentandoWifi = false;
@@ -1630,12 +1637,12 @@ static esp_err_t manejarEstado(httpd_req_t *req) {
   k = agregar(b, N, k,
     "\",\"ancho\":%d,\"alto\":%d,\"recorte\":[%d,%d,%d,%d],"
     "\"fps\":%.2f,\"msInferencia\":%d,\"inferencias\":%lu,"
-    "\"malezaTotal\":%lu,\"cultivoTotal\":%lu,\"malezaAhora\":%d,\"cultivoAhora\":%d,"
+    "\"zombieTotal\":%lu,\"protegidoTotal\":%lu,\"zombieAhora\":%d,\"protegidoAhora\":%d,"
     "\"umbral\":%.2f,"
     "\"laser\":{\"armado\":%s,\"on\":%s,\"disparos\":%lu,\"resta\":%lu},\"uptime\":%lu,",
     CAM_ANCHO, CAM_ALTO, recorteX, recorteY, recorteW, recorteH,
     fps, msInferencia, (unsigned long)totalInferencias,
-    (unsigned long)totalMaleza, (unsigned long)totalCultivo, malezaEnVista, cultivoEnVista,
+    (unsigned long)totalZombie, (unsigned long)totalProtegido, zombieEnVista, protegidoEnVista,
     umbralConfianza,
     laserArmado ? "true" : "false", laserEncendido ? "true" : "false", (unsigned long)totalDisparos,
     laserArmado ? (unsigned long)((LASER_ARMADO_MAX_MS - (millis() - laserArmadoDesdeMs)) / 1000) : 0UL,
@@ -1673,8 +1680,8 @@ static esp_err_t manejarEstado(httpd_req_t *req) {
               iaActiva ? "true" : "false", claveApi[0] ? "true" : "false",
               (unsigned long)consultasIA);
   k = agregarJson(b, N, k, modeloIA);
-  k = agregar(b, N, k, "\",\"cultivo\":\"");
-  k = agregarJson(b, N, k, cultivoIA);
+  k = agregar(b, N, k, "\",\"objetivo\":\"");
+  k = agregarJson(b, N, k, objetivoIA);
   k = agregar(b, N, k, "\",\"estado\":\"");
   k = agregarJson(b, N, k, estadoIA);
   k = agregar(b, N, k, "\",\"fase\":\"");
@@ -1823,7 +1830,7 @@ static esp_err_t manejarWifiPost(httpd_req_t *req) {
     return ESP_FAIL;
   }
   campo(cuerpo, "pass", pass, sizeof(pass));
-  prefs.begin("agrolaser", false);
+  prefs.begin(NVS_NOMBRE, false);
   prefs.putString("ssid", ssid);
   prefs.putString("pass", pass);
   prefs.end();
@@ -1835,7 +1842,7 @@ static esp_err_t manejarWifiPost(httpd_req_t *req) {
 }
 
 static esp_err_t manejarOlvidar(httpd_req_t *req) {
-  prefs.begin("agrolaser", false);
+  prefs.begin(NVS_NOMBRE, false);
   prefs.remove("ssid");
   prefs.remove("pass");
   prefs.end();
@@ -1848,20 +1855,20 @@ static esp_err_t manejarOlvidar(httpd_req_t *req) {
 
 // Configuracion de la IA (la clave nunca se devuelve a la pagina).
 static esp_err_t manejarIaPost(httpd_req_t *req) {
-  char cuerpo[512], clave[200], modelo[48], cultivo[48], borrar[4], prov[16];
+  char cuerpo[512], clave[200], modelo[48], objetivo[48], borrar[4], prov[16];
   if (!leerCuerpo(req, cuerpo, sizeof(cuerpo))) {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Datos invalidos");
     return ESP_FAIL;
   }
   campo(cuerpo, "clave", clave, sizeof(clave));
   campo(cuerpo, "modelo", modelo, sizeof(modelo));
-  campo(cuerpo, "cultivo", cultivo, sizeof(cultivo));
+  campo(cuerpo, "objetivo", objetivo, sizeof(objetivo));
   campo(cuerpo, "borrar", borrar, sizeof(borrar));
   campo(cuerpo, "prov", prov, sizeof(prov));
   // Una clave nueva decide el proveedor (sk-or- = OpenRouter)
   if (clave[0]) copiarTexto(prov, proveedorDeClave(clave), sizeof(prov));
 
-  prefs.begin("agrolaser", false);
+  prefs.begin(NVS_NOMBRE, false);
   xSemaphoreTake(mutexEstado, portMAX_DELAY);
   if (borrar[0] == '1') { claveApi[0] = 0; prefs.remove("clave"); }
   else if (clave[0])    { copiarTexto(claveApi, clave, sizeof(claveApi)); prefs.putString("clave", clave); }
@@ -1872,10 +1879,10 @@ static esp_err_t manejarIaPost(httpd_req_t *req) {
   if (modelo[0]) copiarTexto(modeloIA, modelo, sizeof(modeloIA));
   ajustarModelo(proveedorIA, modeloIA, sizeof(modeloIA));
   prefs.putString("modelo", modeloIA);
-  if (cultivo[0]) { copiarTexto(cultivoIA, cultivo, sizeof(cultivoIA)); prefs.putString("cultivo", cultivo); }
+  if (objetivo[0]) { copiarTexto(objetivoIA, objetivo, sizeof(objetivoIA)); prefs.putString("objetivo", objetivo); }
   errorIA = false;
-  registrarLog("[CONFIG] IA guardada: proveedor %s, modelo %s, cultivo %s, clave %s",
-               nombreProveedor(proveedorIA), modeloIA, cultivoIA,
+  registrarLog("[CONFIG] IA guardada: proveedor %s, modelo %s, objetivo %s, clave %s",
+               nombreProveedor(proveedorIA), modeloIA, objetivoIA,
                borrar[0] == '1' ? "BORRADA" : (clave[0] ? "nueva" : (claveApi[0] ? "sin cambios" : "FALTA")));
   xSemaphoreGive(mutexEstado);
   prefs.end();
@@ -1929,7 +1936,7 @@ static esp_err_t manejarCaptura(httpd_req_t *req) {
   return r;
 }
 
-#define LIMITE "agrolaserframe"
+#define LIMITE "zombilaserframe"
 static esp_err_t manejarVideo(httpd_req_t *req) {
   uint8_t *copia = (uint8_t *)ps_malloc(JPEG_MAX);
   if (!copia) return httpd_resp_send_500(req);
@@ -2023,13 +2030,13 @@ void setup() {
   }
   Serial.println();
   Serial.println("=========================================");
-  Serial.println(" AGROLASER AI - Agricultura inteligente");
-  Serial.println(" Detecta la maleza, protege el cultivo.");
+  Serial.println(" ZOMBILASER AI - Cazador de zombies");
+  Serial.println(" Detecta al zombie, protege a los demas.");
   Serial.println(" Autor: Programador Novato");
   Serial.println(LASER_ARMADO_POR_DEFECTO ? " Laser KY-008: armado por defecto (rele en GPIO 13)" : " Laser KY-008: desarmado (rele en GPIO 13)");
   Serial.println("=========================================");
   int motivoReinicio = (int)esp_reset_reason();
-  registrarLog("[SISTEMA] AgroLaser AI iniciado (motivo del reinicio: %d = %s). Laser KY-008 con rele en GPIO 13 (activo en %s).",
+  registrarLog("[SISTEMA] ZombiLaser AI iniciado (motivo del reinicio: %d = %s). Laser KY-008 con rele en GPIO 13 (activo en %s).",
                motivoReinicio, textoMotivoReinicio(motivoReinicio), RELE_ACTIVO_EN_BAJO ? "BAJO" : "ALTO");
   if (motivoReinicio != ESP_RST_POWERON && magiaPasoRtc == MAGIA_PASO && pasoRtc[0])
     registrarLog("[SISTEMA] Antes del reinicio estaba en: %s", pasoRtc);
@@ -2064,7 +2071,7 @@ void setup() {
 
   // 4) Configuracion guardada + Wi-Fi (red propia + red de casa)
   cargarConfiguracion();
-  WiFi.persistent(false);          // la red de casa la guarda este programa (NVS "agrolaser")
+  WiFi.persistent(false);          // la red de casa la guarda este programa (NVS_NOMBRE)
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.setSleep(false);
@@ -2075,8 +2082,8 @@ void setup() {
   copiarTexto(estadoIA, "Edge Impulse listo", sizeof(estadoIA));
   registrarLog("[IA] Edge Impulse FOMO %dx%d", EI_CLASSIFIER_INPUT_WIDTH, EI_CLASSIFIER_INPUT_HEIGHT);
 #else
-  registrarLog("[IA] Proveedor %s, modelo %s, cultivo %s, clave %s (analisis apagado hasta activarlo)",
-                nombreProveedor(proveedorIA), modeloIA, cultivoIA,
+  registrarLog("[IA] Proveedor %s, modelo %s, objetivo %s, clave %s (analisis apagado hasta activarlo)",
+                nombreProveedor(proveedorIA), modeloIA, objetivoIA,
                 claveApi[0] ? "configurada" : "FALTA");
 #endif
 

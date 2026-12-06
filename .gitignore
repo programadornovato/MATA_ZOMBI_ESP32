@@ -1,6 +1,6 @@
 build/
 .theia/
 *.bin
-!ESP32CAM_MATA_MALEZA_completo.bin
+!ESP32CAM_MATA_ZOMBI_completo.bin
 *.elf
 *.map

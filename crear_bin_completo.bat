@@ -1,7 +1,7 @@
 @echo off
 setlocal
 rem =====================================================================
-rem  AgroLaser AI - Une todos los binarios en ESP32CAM_MATA_MALEZA_completo.bin
+rem  ZombiLaser AI - Une todos los binarios en ESP32CAM_MATA_ZOMBI_completo.bin
 rem  (se graba en la direccion 0x0 de la ESP32-CAM)
 rem
 rem  Antes: en Arduino IDE usa  Programa > Exportar binario compilado
@@ -10,7 +10,7 @@ rem =====================================================================
 
 cd /d "%~dp0"
 
-set "NOMBRE=ESP32CAM_MATA_MALEZA"
+set "NOMBRE=ESP32CAM_MATA_ZOMBI"
 set "CORE=%LOCALAPPDATA%\Arduino15\packages\esp32\hardware\esp32\1.0.6"
 set "BUILD=build\esp32.esp32.esp32cam"
 set "SALIDA=%NOMBRE%_completo.bin"
@@ -31,7 +31,7 @@ for /d %%V in ("%LOCALAPPDATA%\Arduino15\packages\esp32\tools\esptool_py\*") do 
 )
 
 echo.
-echo  ===== AgroLaser AI: crear binario completo =====
+echo  ===== ZombiLaser AI: crear binario completo =====
 echo.
 
 if not defined ESPTOOL (

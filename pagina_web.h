@@ -1,5 +1,5 @@
 // =====================================================================
-// AGROLASER AI - Aplicacion web (servida por la propia ESP32-CAM)
+// ZOMBILASER AI - Aplicacion web (servida por la propia ESP32-CAM)
 // Colores: negro, verde neon y rojo.
 // =====================================================================
 #pragma once
@@ -9,7 +9,7 @@ static const char PAGINA_HTML[] = R"rawliteral(<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AGROLASER AI</title>
+<title>ZOMBILASER AI</title>
 <style>
 :root{--negro:#050505;--panel:#0d0f0d;--borde:#1d2a1d;--verde:#39ff14;--verde2:#1fae0a;--rojo:#ff1f3d;--texto:#d8ffd0;--gris:#7c8f78}
 *{box-sizing:border-box}
@@ -92,9 +92,9 @@ footer b{color:var(--verde)}
 </head>
 <body>
 <header>
-  <h1>AGROLASER <span>AI</span></h1>
-  <p class="sub">Agricultura inteligente con ESP32-CAM</p>
-  <p class="lema">Detecta la maleza, protege el cultivo.</p>
+  <h1>ZOMBILASER <span>AI</span></h1>
+  <p class="sub">Cazador de zombies con ESP32-CAM</p>
+  <p class="lema">Detecta al zombie, protege a los demas.</p>
 </header>
 
 <main>
@@ -117,11 +117,11 @@ footer b{color:var(--verde)}
     <section class="panel">
       <h2>Contadores</h2>
       <div class="grid">
-        <div class="dato r"><small>Maleza en vista</small><b id="mAhora">0</b></div>
-        <div class="dato v"><small>Cultivo en vista</small><b id="cAhora">0</b></div>
-        <div class="dato r"><small>Maleza total</small><b id="mTotal">0</b></div>
-        <div class="dato v"><small>Cultivo total</small><b id="cTotal">0</b></div>
-        <div class="dato r"><small>Maleza alcanzada en la mira</small><b id="blancoTotal">0</b></div>
+        <div class="dato r"><small>Zombies en vista</small><b id="mAhora">0</b></div>
+        <div class="dato v"><small>Protegidos en vista</small><b id="cAhora">0</b></div>
+        <div class="dato r"><small>Zombies total</small><b id="mTotal">0</b></div>
+        <div class="dato v"><small>Protegidos total</small><b id="cTotal">0</b></div>
+        <div class="dato r"><small>Zombies alcanzados en la mira</small><b id="blancoTotal">0</b></div>
         <div class="dato r"><small>Disparos del laser</small><b id="disparosTotal">0</b></div>
         <div class="dato"><small>Analisis IA</small><b id="inf">0</b></div>
       </div>
@@ -131,7 +131,7 @@ footer b{color:var(--verde)}
   <div class="col">
     <section class="panel">
       <h2>Conexion Wi-Fi</h2>
-      <p class="info" style="margin-top:0">Red propia: <b id="apNombre">AgroLaserAI</b> &middot; <span id="apIp">192.168.4.1</span><br>
+      <p class="info" style="margin-top:0">Red propia: <b id="apNombre">ZombiLaserAI</b> &middot; <span id="apIp">192.168.4.1</span><br>
         Red de casa: <b id="staEstado">--</b><br><span id="staIp"></span></p>
       <div class="botones">
         <button onclick="buscarRedes()">Buscar redes</button>
@@ -158,7 +158,7 @@ footer b{color:var(--verde)}
           <div class="info" id="envioDatos"></div>
         </div>
         <label>Proveedor <select id="iaProv"><option value="deepseek">DeepSeek (api.deepseek.com)</option><option value="openrouter">OpenRouter (openrouter.ai)</option></select></label>
-        <label>Cultivo <input id="iaCultivo" type="text" placeholder="ej. maiz, lechuga"></label>
+        <label>Objetivo a eliminar <input id="iaObjetivo" type="text" placeholder="ej. zombie"></label>
         <label>Modelo <input id="iaModelo" type="text"></label>
         <label>Clave API <input id="iaClave" type="password" autocomplete="off"></label>
         <div class="botones">
@@ -187,7 +187,7 @@ footer b{color:var(--verde)}
       <label>Armar laser <input id="laserArmar" type="checkbox"></label>
       <div class="botones"><button id="btnProbarLaser" onclick="control('probarlaser',1)" disabled>Probar laser 0,5 s (alinear)</button></div>
       <p>Disparos: <b id="laserDisparos">0</b> <span id="laserResta" class="info"></span></p>
-      <p>Solo dispara si el laser esta armado, hay maleza confirmada en la mira y ningun cultivo la ocupa. Un pulso de 1 s por maleza. Viene armado por defecto (se arma al iniciar y al activar la IA) y se desarma solo al pausar la IA, ante errores del sistema o a los 10 min.</p>
+      <p>Solo dispara si el laser esta armado, hay un zombie confirmado en la mira y nada protegido la ocupa (personas y animales reales siempre estan protegidos). Un pulso de 1 s por zombie. Viene armado por defecto (se arma al iniciar y al activar la IA) y se desarma solo al pausar la IA, ante errores del sistema o a los 10 min.</p>
       <p class="info" id="uptime"></p>
     </section>
   </div>
@@ -204,7 +204,7 @@ footer b{color:var(--verde)}
   </section>
 </main>
 
-<footer>Autor: <b>Programador Novato</b> &middot; AgroLaser AI</footer>
+<footer>Autor: <b>Programador Novato</b> &middot; ZombiLaser AI</footer>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -261,7 +261,7 @@ async function conectarRed(){
   if(!redSel)return;
   await post('/wifi',{ssid:redSel.s,pass:$('claveRed').value}).catch(()=>{});
   $('claveRed').value='';$('formRed').hidden=true;$('listaRedes').innerHTML='';
-  $('msgWifi').textContent='Conectando a '+redSel.s+'... Si tu celular se desconecta un momento, vuelve a conectarte a AgroLaserAI.';
+  $('msgWifi').textContent='Conectando a '+redSel.s+'... Si tu celular se desconecta un momento, vuelve a conectarte a ZombiLaserAI.';
 }
 async function olvidarRed(){
   if(!confirm('Olvidar la red de casa guardada?'))return;
@@ -276,7 +276,7 @@ $('iaProv').addEventListener('change',ajustarModeloWeb);
 $('iaClave').addEventListener('input',e=>{const v=e.target.value.trim();
   if(v.length>6){$('iaProv').value=v.startsWith('sk-or-')?'openrouter':'deepseek';ajustarModeloWeb();}});
 async function guardarIA(){
-  const datos={prov:$('iaProv').value,cultivo:$('iaCultivo').value.trim(),modelo:$('iaModelo').value.trim()};
+  const datos={prov:$('iaProv').value,objetivo:$('iaObjetivo').value.trim(),modelo:$('iaModelo').value.trim()};
   if($('iaClave').value.trim())datos.clave=$('iaClave').value.trim();
   const r=await post('/ia',datos).catch(()=>null);
   $('iaClave').value='';
@@ -331,8 +331,8 @@ async function actualizar(){
     $('punto').className='punto '+(!d.ok?'mal':(trabajando?'trabajando':'ok'));
     $('txtEstado').textContent=!d.ok?'Error: '+d.error:(trabajando?d.ia.fase.replace(/^(\d)\/4 /,'Paso $1/4: ')+' · '+d.ia.faseSeg+' s':(d.ia.estado||'IA lista'));
     $('rend').textContent=d.inferencias?(d.fps.toFixed(2)+' analisis/s · '+d.msInferencia+' ms'):'--';
-    $('mAhora').textContent=d.malezaAhora;$('cAhora').textContent=d.cultivoAhora;
-    $('mTotal').textContent=d.malezaTotal;$('cTotal').textContent=d.cultivoTotal;
+    $('mAhora').textContent=d.zombieAhora;$('cAhora').textContent=d.protegidoAhora;
+    $('mTotal').textContent=d.zombieTotal;$('cTotal').textContent=d.protegidoTotal;
     $('inf').textContent=d.inferencias;
     if(!editandoUmbral){$('umbral').value=d.umbral;$('umbralTxt').textContent=Math.round(d.umbral*100)+'%';}
     const L=d.laser;
@@ -352,10 +352,10 @@ async function actualizar(){
       $('blancoTotal').textContent=mi.total;
       let t,c='mira';
       const nom=mi.nom?' ('+mi.nom+')':'';
-      if(mi.blanco){t='EN EL BLANCO: maleza #'+mi.id+nom+' en el centro'+(d.laser&&d.laser.on?' · LASER DISPARANDO':(d.laser&&d.laser.armado?' · laser armado':' · laser desarmado'));c+=' blanco';}
-      else if(mi.bloq&&mi.id){t='Bloqueado: hay cultivo'+(mi.nom?' de '+mi.nom:'')+' en la mira junto a la maleza #'+mi.id;c+=' bloq';}
-      else if(mi.bloq){t='Cultivo'+(mi.nom?' de '+mi.nom:'')+' en la mira: protegido';c+=' bloq';}
-      else if(mi.id){t='Maleza #'+mi.id+' en la mira, pero la IA dice que en el centro hay "'+mi.ia+'"';}
+      if(mi.blanco){t='EN EL BLANCO: zombie #'+mi.id+nom+' en el centro'+(d.laser&&d.laser.on?' · LASER DISPARANDO':(d.laser&&d.laser.armado?' · laser armado':' · laser desarmado'));c+=' blanco';}
+      else if(mi.bloq&&mi.id){t='Bloqueado: hay algo protegido'+(mi.nom?' ('+mi.nom+')':'')+' en la mira junto al zombie #'+mi.id;c+=' bloq';}
+      else if(mi.bloq){t=(mi.nom||'Protegido')+' en la mira: protegido';c+=' bloq';}
+      else if(mi.id){t='Zombie #'+mi.id+' en la mira, pero la IA dice que en el centro hay "'+mi.ia+'"';}
       else t='Mira libre: nada que senalar en el centro';
       if(mi.ia&&mi.ia!=='?')t+=' · IA: centro = '+mi.ia;
       $('mira').textContent=t;$('mira').className=c;
@@ -382,12 +382,12 @@ async function actualizar(){
       $('envioDatos').textContent='Consultas: '+ia.consultas+(ia.kb?' · foto '+ia.kb+' KB':'')+(ia.http?' · HTTP '+ia.http:'')+' · RAM libre '+ia.ram+' KB';
       $('iaActiva').checked=ia.activa;$('iaConsultas').textContent=ia.consultas;
       $('iaClave').placeholder=ia.clave?'configurada (escribe para cambiarla)':'pega aqui tu clave API';
-      if(!iaCargada){$('iaProv').value=ia.prov;$('iaCultivo').value=ia.cultivo;$('iaModelo').value=ia.modelo;iaCargada=true;}
+      if(!iaCargada){$('iaProv').value=ia.prov;$('iaObjetivo').value=ia.objetivo;$('iaModelo').value=ia.modelo;iaCargada=true;}
     }
     $('uptime').textContent='Encendido hace '+d.uptime+' s';
     dibujar(d);
   }catch(e){
-    $('punto').className='punto mal';$('txtEstado').textContent='Sin conexion con AgroLaser AI';
+    $('punto').className='punto mal';$('txtEstado').textContent='Sin conexion con ZombiLaser AI';
   }
   setTimeout(actualizar,400);
 }
@@ -418,7 +418,7 @@ async function leerLog(){
   }
   setTimeout(leerLog,1000);
 }
-function textoLog(){return 'AgroLaser AI - historial copiado el '+new Date().toLocaleString()+'\n'+logTxt.value;}
+function textoLog(){return 'ZombiLaser AI - historial copiado el '+new Date().toLocaleString()+'\n'+logTxt.value;}
 async function copiarLog(){
   const txt=textoLog();
   let ok=false;
@@ -436,7 +436,7 @@ function pausarLog(){logPausa=!logPausa;$('btnPausa').textContent=logPausa?'Rean
 function descargarLog(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([textoLog()],{type:'text/plain'}));
-  a.download='agrolaser_historial.txt';document.body.append(a);a.click();a.remove();
+  a.download='zombilaser_historial.txt';document.body.append(a);a.click();a.remove();
 }
 leerLog();
 </script>
