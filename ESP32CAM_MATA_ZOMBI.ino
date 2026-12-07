@@ -94,6 +94,7 @@
 #endif
 
 #include "pagina_web.h"
+#include "filtro_http.h"   // evita "Header fields are too long" al recargar
 
 // =====================================================================
 // CONFIGURACION GENERAL
@@ -1980,6 +1981,7 @@ void iniciarServidores() {
   cfg.max_uri_handlers = 12;
   cfg.max_open_sockets = 3;
   cfg.lru_purge_enable = true;
+  cfg.open_fn = abrirConexionFiltrada;   // descarta encabezados largos (ver FILTRO)
 
   httpd_uri_t rutas[] = {
     { "/",        HTTP_GET,  manejarPagina,   NULL },
