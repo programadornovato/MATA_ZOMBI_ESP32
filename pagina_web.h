@@ -188,7 +188,7 @@ footer b{color:var(--verde)}
       <label>Armar laser <input id="laserArmar" type="checkbox"></label>
       <div class="botones"><button id="btnProbarLaser" onclick="control('probarlaser',1)" disabled>Probar laser 0,5 s (alinear)</button></div>
       <p>Disparos: <b id="laserDisparos">0</b> <span id="laserResta" class="info"></span></p>
-      <p>Solo dispara si el laser esta armado, hay un zombie confirmado en la mira y nada protegido la ocupa (personas y animales reales siempre estan protegidos). Un pulso de 1 s por zombie. Viene armado por defecto (se arma al iniciar y al activar la IA) y se desarma solo al pausar la IA, ante errores del sistema o a los 10 min.</p>
+      <p>Se enciende si el laser esta armado, hay un zombie en la mira y nada protegido la ocupa (personas y animales reales siempre estan protegidos), y se queda encendido mientras la IA siga viendo al zombie. Viene armado por defecto (se arma al iniciar y al activar la IA) y se desarma solo al pausar la IA, ante errores del sistema o a los 10 min.</p>
       <p class="info" id="uptime"></p>
     </section>
   </div>

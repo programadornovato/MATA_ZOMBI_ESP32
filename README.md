@@ -8,7 +8,7 @@ Autor: **Programador Novato**
 
 _Diagrama de conexiones. Versión para imprimir: [conexiones_laser.html](conexiones_laser.html) (tamaño carta horizontal)._
 
-La ESP32-CAM crea su propia red Wi-Fi, **ZombiLaserAI**, y sirve una aplicación web en **http://192.168.4.1/**. Desde ahí se conecta al Wi-Fi de casa y envía las imágenes al **modelo de visión de DeepSeek en la nube**, que reconoce zombies y figuras protegidas. ZombiLaser AI sigue cada figura con un ID, lleva contadores y marca al zombie confirmado en la mira con un **láser KY-008**.
+La ESP32-CAM crea su propia red Wi-Fi, **ZombiLaserAI**, y sirve una aplicación web en **http://192.168.4.1/**. Desde ahí se conecta al Wi-Fi de casa y envía las imágenes al **modelo de visión de DeepSeek en la nube**, que reconoce zombies y figuras protegidas. ZombiLaser AI sigue cada figura con un ID, lleva contadores y mantiene encendido un **láser KY-008** mientras vea un zombie en la mira.
 
 En la página, el campo **Objetivo a eliminar** (por defecto `zombie`) dice a qué se le dispara; todo lo demás queda **protegido**. Las **personas y animales reales siempre son protegidos**, aunque estén disfrazados de zombie: usa muñecos, figuras o las hojas de prueba impresas.
 
@@ -54,23 +54,23 @@ Fuente 5 V / 2 A:  +5V → pin 5V de la ESP32-CAM,  GND → GND (común)
 La casilla **Armar láser** viene **marcada por defecto**: el láser se arma al iniciar (si la cámara está lista) y cada vez que activas el análisis IA. Para que arranque desarmado, pon `LASER_ARMADO_POR_DEFECTO = false` en el `.ino`. Aun armado, solo enciende si se cumple todo esto a la vez:
 
 1. El láser está armado y el **análisis IA está activo** (viene apagado por defecto).
-2. Hay un zombie **confirmado** con el torso dentro de la mira (centro de la imagen).
+2. Hay un zombie con el torso dentro de la mira (centro de la imagen). Basta con que la IA lo vea una vez: no espera confirmación.
 3. La IA confirma que en el centro hay un zombie y **no hay nada protegido** en la mira.
 4. Hay un resultado de IA reciente y ningún error.
 
-Cada zombie recibe **un solo pulso de 1 s**. Al armarlo no dispara al zombie que ya estuviera en la mira.
+El láser se queda **encendido mientras la IA siga viendo un zombie en la mira**, sea el mismo o uno nuevo, y se apaga en la primera respuesta de la IA en la que ya no lo ve. El seguimiento con ID solo se usa para los contadores, no para decidir el disparo.
 
 ### Cuándo se apaga o se desarma
 
 | Situación | Resultado |
 |---|---|
-| Encendido, reinicio o caída de tensión | Pull-down de 10 kΩ + `setup()` pone GPIO 13 en apagado antes que nada; no dispara hasta que actives la IA y haya un zombie confirmado |
+| Encendido, reinicio o caída de tensión | Pull-down de 10 kΩ + `setup()` pone GPIO 13 en apagado antes que nada; no dispara hasta que actives la IA y haya un zombie en la mira |
 | Reinicio por software (core 2.x) | `esp_register_shutdown_handler` apaga el pin antes de reiniciar |
 | Error de cámara o memoria | Apagado y **desarmado** |
 | Error de la IA o IA sin resultados en 8 s | Apagado |
 | Pausar el análisis IA | Apagado y **desarmado** |
 | 10 minutos armado | Se **desarma** solo |
-| Programa trabado o pulso demasiado largo | El vigilante (cada 200 ms) lo apaga |
+| Programa trabado o prueba de alineación demasiado larga | El vigilante (cada 200 ms) lo apaga |
 
 **Probar láser 0,5 s** (solo con el láser armado) sirve para alinear: el punto debe caer en el centro de la mira de la cámara. Ajusta el montaje hasta que coincidan.
 

@@ -20,12 +20,13 @@
      va a eliminar; todo lo demas queda protegido.
    - Sigue cada figura con un ID (seguimiento por centroides) y cuenta
      zombies y protegidos una sola vez por figura.
-   - Senala al zombie confirmado en la mira con el laser KY-008 (directo en GPIO 13).
+   - Mantiene encendido el laser KY-008 (directo en GPIO 13) mientras vea un
+     zombie en la mira.
 
    SEGURIDAD (LEER)
    - El laser KY-008 arranca siempre DESARMADO; se arma desde la pagina.
-     Solo dispara un pulso corto a un zombie confirmado en la mira (centro)
-     y nunca si hay algo protegido en ella. Las personas y animales reales
+     Se enciende mientras la IA vea un zombie en la mira (centro) y nunca si
+     hay algo protegido en ella. Las personas y animales reales
      (aunque esten disfrazados) siempre son "protegido": usa figuras,
      munecos o imagenes impresas como zombies. Nunca apuntes a los ojos. Requiere una cubierta que contenga
      el haz (ver README.md).
@@ -138,20 +139,19 @@ const int PIN_FLASH = 4;                  // LED blanco integrado: siempre apaga
 // lo mantiene apagado mientras la placa arranca. No usar GPIO 12 (pin de
 // arranque) ni la tarjeta SD. El pin da ~20 mA a 3,3 V: el laser brilla algo
 // menos que a 5 V; si la placa se reinicia al disparar, usa un rele o transistor.
-// Reglas: solo dispara con un zombie confirmado en la mira y sin nada protegido
-// en ella, un pulso corto por zombie, y se apaga ante cualquier error.
+// Reglas: encendido mientras la IA vea un zombie en la mira y nada protegido en
+// ella; se apaga en cuanto deja de verlo o ante cualquier error.
 const int      PIN_LASER            = 13;
 // false = laser directo (o rele/transistor que se activa con senal ALTA): HIGH enciende.
 // true  = modulo de rele que se activa con senal BAJA: LOW enciende.
 const bool     LASER_ACTIVO_EN_BAJO = false;
 const int      LASER_NIVEL_ON       = LASER_ACTIVO_EN_BAJO ? LOW : HIGH;
 const int      LASER_NIVEL_OFF      = LASER_ACTIVO_EN_BAJO ? HIGH : LOW;
-const uint32_t LASER_PULSO_MS       = 1000;           // duracion maxima de cada disparo
 const uint32_t LASER_PRUEBA_MS      = 500;            // boton "Probar laser" (para alinear)
 const uint32_t LASER_ARMADO_MAX_MS  = 10UL * 60000UL; // se desarma solo a los 10 min
 // true: "Armar laser" viene marcado por defecto. Se arma al iniciar (si la camara
 // esta lista) y otra vez cada vez que se activa el analisis IA. Aun armado,
-// solo dispara con la IA activa y un zombie confirmado en la mira.
+// solo dispara con la IA activa y un zombie en la mira.
 const bool     LASER_ARMADO_POR_DEFECTO = true;
 
 // Etiquetas (las mismas que en Edge Impulse / las que devuelve DeepSeek)
@@ -368,7 +368,7 @@ int recorteX = 0, recorteY = 0, recorteW = CAM_ANCHO, recorteH = CAM_ALTO;
 bool pedidoReinicio = false;
 
 // PUNTO DE MIRA = centro exacto de la imagen (hacia donde apuntaria el laser).
-// El indicador solo "dispara" si un zombie CONFIRMADO tiene su torso dentro
+// El indicador "dispara" en cuanto un zombie tiene su torso dentro
 // del circulo de mira, la IA confirma que en el centro hay un zombie y NADA
 // protegido ocupa la mira (protege a los demas).
 float toleranciaCentro = 0.07f;      // radio del circulo: fraccion del ancho (0.07 x 320 = 22 px)
@@ -387,7 +387,6 @@ volatile bool laserPorPrueba = false;
 volatile uint32_t laserDesdeMs = 0;
 uint32_t laserArmadoDesdeMs = 0;
 uint32_t pruebaLaserHasta = 0;
-uint16_t idDisparo = 0;              // zombie al que ya se disparo (un pulso por zombie)
 uint32_t totalDisparos = 0;
 
 // Errores: cualquiera de los dos apaga el laser
@@ -586,10 +585,9 @@ bool armarLaser(const char *origen) {
     registrarLog("[LASER] No se puede armar (%s): hay un error del sistema o la camara no esta lista", origen);
     return false;
   }
-  if (!laserArmado) idDisparo = idEnBlanco;   // no dispara al zombie que ya estaba en la mira
   laserArmado = true;
   laserArmadoDesdeMs = millis();
-  registrarLog("[LASER] ARMADO (%s). Se desarma solo en 10 min. Disparo solo con zombie confirmado en la mira", origen);
+  registrarLog("[LASER] ARMADO (%s). Se desarma solo en 10 min. Encendido mientras haya un zombie en la mira", origen);
   return true;
 }
 
@@ -611,12 +609,12 @@ void apagarLaserAlReiniciar() {
 #endif
 
 // Vigilante independiente (cada 200 ms): apaga el laser si no esta armado,
-// hay error, el programa se traba, el pulso dura de mas o la IA dejo de
+// hay error, el programa se traba, la prueba dura de mas o la IA dejo de
 // dar resultados.
 void vigilanteLaser(void *arg) {
   uint32_t ahora = millis();
   bool apagarLaser = !laserArmado || errorSistema || errorIA || (ahora - ultimoLatidoLoop > 1000) ||
-                     (laserEncendido && ahora - laserDesdeMs > (laserPorPrueba ? LASER_PRUEBA_MS : LASER_PULSO_MS) + 300) ||
+                     (laserEncendido && laserPorPrueba && ahora - laserDesdeMs > LASER_PRUEBA_MS + 300) ||
                      (!laserPorPrueba && ahora - ultimaInferenciaOkMs > VIGILANCIA_MS);
   if (apagarLaser) {
     gpio_set_level((gpio_num_t)PIN_LASER, LASER_NIVEL_OFF);
@@ -625,7 +623,7 @@ void vigilanteLaser(void *arg) {
       registrarLog("[SEGURIDAD] Vigilante apago el LASER (%s)",
                    errorSistema ? "error de sistema" : errorIA ? "error de IA" :
                    (ahora - ultimoLatidoLoop > 1000) ? "programa trabado" :
-                   !laserArmado ? "desarmado" : "IA sin resultados recientes o pulso largo");
+                   !laserArmado ? "desarmado" : "IA sin resultados recientes o prueba larga");
     }
   }
 }
@@ -680,7 +678,8 @@ void ponerFase(const char *fmt, ...) {
 }
 
 // Decide el laser. Se llama desde loop() con mutexEstado tomado.
-// Solo dispara con un zombie EN LA MIRA (centro), nunca por un zombie en otro lugar.
+// Encendido mientras haya un zombie EN LA MIRA (centro); apagado en cuanto no lo haya.
+// No importa si es el mismo zombie o uno nuevo: siempre se le dispara.
 void actualizarLaser() {
   uint32_t ahora = millis();
   bool resultadoReciente = ultimaInferenciaOkMs != 0 &&
@@ -696,8 +695,6 @@ void actualizarLaser() {
     else if (hayError) motivo = "hay un error";
     else if (laserPorPrueba) { if (!pruebaL) motivo = "fin de la prueba"; }
     else if (!objetivo) motivo = "el zombie ya no esta en la mira";
-    else if (idEnBlanco != idDisparo) motivo = "cambio de objetivo";
-    else if (ahora - laserDesdeMs >= LASER_PULSO_MS) motivo = "pulso completo";
     if (motivo) {
       escribirLaser(false);
       if (laserPorPrueba) pruebaLaserHasta = 0;
@@ -709,9 +706,8 @@ void actualizarLaser() {
       laserPorPrueba = true;
       escribirLaser(true);
       registrarLog("[LASER] Prueba de alineacion (%lu ms)", (unsigned long)LASER_PRUEBA_MS);
-    } else if (objetivo && idEnBlanco != idDisparo) {
+    } else if (objetivo) {
       laserPorPrueba = false;
-      idDisparo = idEnBlanco;
       totalDisparos++;
       escribirLaser(true);
       registrarLog("[LASER] DISPARO #%lu a zombie #%u (%s) en el centro", (unsigned long)totalDisparos,
@@ -1386,7 +1382,7 @@ static void decidirMira() {
       hayProtegido = true;
       if (!nomProtegido[0]) copiarTexto(nomProtegido, d.etiqueta, sizeof(nomProtegido));
     }
-    if (d.clase == CLASE_ZOMBIE && d.confirmada && !id) {
+    if (d.clase == CLASE_ZOMBIE && !id) {   // sin esperar confirmacion: dispara al que vea
       id = d.id;
       copiarTexto(nomZombie, d.etiqueta, sizeof(nomZombie));
     }
