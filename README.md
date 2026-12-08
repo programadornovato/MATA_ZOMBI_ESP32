@@ -4,9 +4,9 @@
 *Detecta al zombie, protege a los demás.*
 Autor: **Programador Novato**
 
-![Conexiones del láser KY-008 con módulo de relé y resistencia de 10 kΩ en GPIO 13](conexiones_laser_rele.png)
+![Conexiones del láser KY-008 directo a GPIO 13 con resistencia de 10 kΩ a GND](conexiones_laser.png)
 
-_Diagrama de conexiones. Versión para imprimir: [conexiones_laser_rele.html](conexiones_laser_rele.html) (tamaño carta horizontal)._
+_Diagrama de conexiones. Versión para imprimir: [conexiones_laser.html](conexiones_laser.html) (tamaño carta horizontal)._
 
 La ESP32-CAM crea su propia red Wi-Fi, **ZombiLaserAI**, y sirve una aplicación web en **http://192.168.4.1/**. Desde ahí se conecta al Wi-Fi de casa y envía las imágenes al **modelo de visión de DeepSeek en la nube**, que reconoce zombies y figuras protegidas. ZombiLaser AI sigue cada figura con un ID, lleva contadores y marca al zombie confirmado en la mira con un **láser KY-008**.
 
@@ -16,33 +16,33 @@ Como alternativa, puede usar un modelo **FOMO de Edge Impulse** que funciona den
 
 ---
 
-> **Cambio: el láser ahora va con módulo de relé en GPIO 13.** Con el relé en GPIO 12 la placa no arrancaba (GPIO 12 es pin de arranque y la entrada IN del relé lo mantiene en alto). Conexión: 5V→VCC y COM, GND→GND y KY-008 −, IO13→IN, NO→KY-008 S, y una resistencia de 10 kΩ entre IO13 y GND. En el `.ino`, `RELE_ACTIVO_EN_BAJO = true` para relés que se activan con señal baja; ponlo en `false` si el tuyo se activa con señal alta. Lo de GPIO 12 y transistor de abajo queda como referencia.
+> **El láser va conectado directo a GPIO 13, sin relé.** Conexión: IO13→KY-008 S, KY-008 −→GND, pin del medio sin conectar, y una resistencia de 10 kΩ entre IO13 y GND. En el `.ino`, `LASER_ACTIVO_EN_BAJO = false` (HIGH enciende el láser). Si prefieres usar un módulo de relé que se activa con señal baja, ponlo en `true`. No uses GPIO 12: es pin de arranque y la placa puede no arrancar.
 
 ## 1. Hardware
 
 | Componente | Uso |
 |---|---|
 | ESP32-CAM AI Thinker + cámara OV2640 | Visión e IA |
-| Módulo láser KY-008 650 nm 5 mW (5 V) | Puntero que marca al zombie en la mira (relé en GPIO 13) |
-| Transistor NPN 2N2222 (o BC337) | Conmuta los 5 V del láser; el GPIO de 3,3 V solo maneja la base |
-| Resistencias de 1 kΩ y 10 kΩ | Base del transistor y pull-down de GPIO 12 |
+| Módulo láser KY-008 650 nm 5 mW (5 V) | Puntero que marca al zombie en la mira (directo en GPIO 13) |
+| Resistencia de 10 kΩ | Pull-down de GPIO 13: láser apagado durante el arranque |
 | Cubierta opaca que contiene el haz | Obligatoria para usar el láser |
 | Fuente externa de 5 V / 2 A | Alimentación |
 
 ## 2. Conexiones
 
 ```
-+5V ─────────────────── KY-008 pin S
-                        KY-008 pin −  ── colector 2N2222
-GPIO 12 ──[1 kΩ]── base 2N2222        emisor 2N2222 ── GND
-GPIO 12 ──[10 kΩ]── GND               (pull-down: OBLIGATORIA, ver nota)
+GPIO 13 ─────────────── KY-008 pin S
+GPIO 13 ──[10 kΩ]── GND               (pull-down: mantiene el láser apagado al arrancar)
+KY-008 pin −  ── GND
 KY-008 pin central: sin conectar (revisa tu módulo)
 
-Fuente 5 V / 2 A:  +5V → pin 5V de la ESP32-CAM y del láser,  GND → GND (común)
+Fuente 5 V / 2 A:  +5V → pin 5V de la ESP32-CAM,  GND → GND (común)
 ```
 
-- **GPIO 12 es un pin de arranque.** Si está en alto al encender, la placa no arranca. La pull-down de 10 kΩ lo evita y además mantiene el láser apagado durante el arranque. No la quites.
-- El 2N2222 aguanta de sobra los 30–40 mA del láser. Comprueba con un multímetro qué pin de tu KY-008 va al diodo antes de conectarlo.
+- En el `.ino`: `LASER_ACTIVO_EN_BAJO = false`. Con la conexión directa, HIGH enciende el láser y LOW lo apaga. Si lo dejas en `true` (configuración para relé), el láser se queda encendido.
+- La resistencia de 10 kΩ mantiene GPIO 13 en bajo mientras la placa arranca, así el láser no se enciende solo.
+- **Corriente:** un pin de la ESP32 entrega unos 20 mA recomendados (40 mA como máximo) a 3,3 V. El KY-008 funciona así, pero brilla algo menos que a 5 V. Si la placa se reinicia al disparar o el láser se ve muy débil, conmútalo con un módulo de relé (`LASER_ACTIVO_EN_BAJO = true` si se activa con señal baja) o con un transistor 2N2222 (base por 1 kΩ, `false`).
+- **No uses GPIO 12:** es pin de arranque y, si está en alto al encender, la placa no arranca.
 - **Sin interruptor físico**, la única forma de cortar el láser sin depender del software es **desconectar la alimentación**. Tenla a mano.
 - No uses la ranura microSD en este proyecto.
 - El LED flash blanco (GPIO 4) se mantiene apagado.
@@ -64,7 +64,7 @@ Cada zombie recibe **un solo pulso de 1 s**. Al armarlo no dispara al zombie que
 
 | Situación | Resultado |
 |---|---|
-| Encendido, reinicio o caída de tensión | Pull-down de 10 kΩ + `setup()` pone GPIO 12 en `LOW` antes que nada; no dispara hasta que actives la IA y haya un zombie confirmado |
+| Encendido, reinicio o caída de tensión | Pull-down de 10 kΩ + `setup()` pone GPIO 13 en apagado antes que nada; no dispara hasta que actives la IA y haya un zombie confirmado |
 | Reinicio por software (core 2.x) | `esp_register_shutdown_handler` apaga el pin antes de reiniciar |
 | Error de cámara o memoria | Apagado y **desarmado** |
 | Error de la IA o IA sin resultados en 8 s | Apagado |
@@ -77,7 +77,7 @@ Cada zombie recibe **un solo pulso de 1 s**. Al armarlo no dispara al zombie que
 ### Requisitos que deben cumplirse siempre
 
 1. **Revisa tu módulo concreto.** El patillaje del KY-008 cambia según el fabricante. Comprueba con un multímetro qué pin va al diodo y cuánta corriente consume.
-2. **No lo conectes directamente a la ESP32-CAM:** siempre a través del transistor.
+2. **Vigila la corriente del pin:** conectado directo, el KY-008 no debe pasar de unos 20–40 mA. Si la placa se reinicia o el pin se calienta, usa relé o transistor.
 3. **Cubierta opaca que contenga todo el haz**, sin salidas posibles hacia los ojos de personas o animales.
 4. **El láser nunca se apunta a personas ni animales reales, y nunca a los ojos.** En ZombiLaser AI solo marca figuras de zombie.
 

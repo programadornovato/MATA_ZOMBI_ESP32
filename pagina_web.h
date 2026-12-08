@@ -184,7 +184,7 @@ footer b{color:var(--verde)}
 
     <section class="panel seguridad">
       <h2>Seguridad</h2>
-      <p>Laser KY-008 (rele en GPIO 13): <span id="laserEstado" class="seguro">DESARMADO</span></p>
+      <p>Laser KY-008 (GPIO 13): <span id="laserEstado" class="seguro">DESARMADO</span></p>
       <label>Armar laser <input id="laserArmar" type="checkbox"></label>
       <div class="botones"><button id="btnProbarLaser" onclick="control('probarlaser',1)" disabled>Probar laser 0,5 s (alinear)</button></div>
       <p>Disparos: <b id="laserDisparos">0</b> <span id="laserResta" class="info"></span></p>

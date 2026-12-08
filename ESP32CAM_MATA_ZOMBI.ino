@@ -20,7 +20,7 @@
      va a eliminar; todo lo demas queda protegido.
    - Sigue cada figura con un ID (seguimiento por centroides) y cuenta
      zombies y protegidos una sola vez por figura.
-   - Senala al zombie confirmado en la mira con el laser KY-008 (rele en GPIO 13).
+   - Senala al zombie confirmado en la mira con el laser KY-008 (directo en GPIO 13).
 
    SEGURIDAD (LEER)
    - El laser KY-008 arranca siempre DESARMADO; se arma desde la pagina.
@@ -133,19 +133,19 @@ const int      MAX_TOKENS_IA        = 2000;   // limite de la respuesta (incluye
 
 const int PIN_FLASH = 4;                  // LED blanco integrado: siempre apagado
 
-// LASER KY-008 (650 nm, 5 mW) manejado por un MODULO DE RELE en GPIO 13.
-// Se cambio de GPIO 12 a GPIO 13 porque GPIO 12 es pin de arranque: la entrada
-// IN del rele lo mantenia en alto y la ESP32-CAM no arrancaba. GPIO 13 no
-// interviene en el arranque (no usar la tarjeta SD).
+// LASER KY-008 (650 nm, 5 mW) conectado DIRECTO a GPIO 13: S -> IO13, - -> GND,
+// pin del medio sin conectar, y una resistencia de 10 kOhm entre IO13 y GND que
+// lo mantiene apagado mientras la placa arranca. No usar GPIO 12 (pin de
+// arranque) ni la tarjeta SD. El pin da ~20 mA a 3,3 V: el laser brilla algo
+// menos que a 5 V; si la placa se reinicia al disparar, usa un rele o transistor.
 // Reglas: solo dispara con un zombie confirmado en la mira y sin nada protegido
 // en ella, un pulso corto por zombie, y se apaga ante cualquier error.
 const int      PIN_LASER            = 13;
-// Tipo de rele: true = se activa con senal BAJA (la mayoria de modulos de 1 canal
-// con optoacoplador; su IN queda en alto solo). false = se activa con senal ALTA.
-// Prueba: sin la ESP32, toca IN con un cable a GND; si el rele hace "clic" -> true.
-const bool     RELE_ACTIVO_EN_BAJO  = true;
-const int      LASER_NIVEL_ON       = RELE_ACTIVO_EN_BAJO ? LOW : HIGH;
-const int      LASER_NIVEL_OFF      = RELE_ACTIVO_EN_BAJO ? HIGH : LOW;
+// false = laser directo (o rele/transistor que se activa con senal ALTA): HIGH enciende.
+// true  = modulo de rele que se activa con senal BAJA: LOW enciende.
+const bool     LASER_ACTIVO_EN_BAJO = false;
+const int      LASER_NIVEL_ON       = LASER_ACTIVO_EN_BAJO ? LOW : HIGH;
+const int      LASER_NIVEL_OFF      = LASER_ACTIVO_EN_BAJO ? HIGH : LOW;
 const uint32_t LASER_PULSO_MS       = 1000;           // duracion maxima de cada disparo
 const uint32_t LASER_PRUEBA_MS      = 500;            // boton "Probar laser" (para alinear)
 const uint32_t LASER_ARMADO_MAX_MS  = 10UL * 60000UL; // se desarma solo a los 10 min
@@ -2035,11 +2035,11 @@ void setup() {
   Serial.println(" ZOMBILASER AI - Cazador de zombies");
   Serial.println(" Detecta al zombie, protege a los demas.");
   Serial.println(" Autor: Programador Novato");
-  Serial.println(LASER_ARMADO_POR_DEFECTO ? " Laser KY-008: armado por defecto (rele en GPIO 13)" : " Laser KY-008: desarmado (rele en GPIO 13)");
+  Serial.println(LASER_ARMADO_POR_DEFECTO ? " Laser KY-008: armado por defecto (GPIO 13)" : " Laser KY-008: desarmado (GPIO 13)");
   Serial.println("=========================================");
   int motivoReinicio = (int)esp_reset_reason();
-  registrarLog("[SISTEMA] ZombiLaser AI iniciado (motivo del reinicio: %d = %s). Laser KY-008 con rele en GPIO 13 (activo en %s).",
-               motivoReinicio, textoMotivoReinicio(motivoReinicio), RELE_ACTIVO_EN_BAJO ? "BAJO" : "ALTO");
+  registrarLog("[SISTEMA] ZombiLaser AI iniciado (motivo del reinicio: %d = %s). Laser KY-008 en GPIO 13 (activo en %s).",
+               motivoReinicio, textoMotivoReinicio(motivoReinicio), LASER_ACTIVO_EN_BAJO ? "BAJO" : "ALTO");
   if (motivoReinicio != ESP_RST_POWERON && magiaPasoRtc == MAGIA_PASO && pasoRtc[0])
     registrarLog("[SISTEMA] Antes del reinicio estaba en: %s", pasoRtc);
   marcarPaso("Arranque");
