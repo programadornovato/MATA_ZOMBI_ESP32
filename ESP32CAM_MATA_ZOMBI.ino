@@ -174,8 +174,11 @@ const uint32_t VIGILANCIA_MS        = 8000;  // sin resultado nuevo en 8 s -> la
 #endif
 const uint32_t INTERVALO_CAPTURA_MS = 80;  // video en vivo (~10 fps)
 
-const bool VOLTEAR_VERTICAL  = false;
-const bool ESPEJO_HORIZONTAL = false;
+// Orientacion de la camara: se cambian desde la pagina (Controles) y se guardan
+// en memoria NVS. Si la camara esta de cabeza, activa los dos (= girar 180 grados).
+// La IA recibe la imagen ya girada, asi que la mira sigue siendo el centro.
+bool voltearVertical  = false;
+bool espejoHorizontal = false;
 
 // Certificados raiz para HTTPS. Verifican que realmente hablamos con el
 // proveedor de IA: protegen la clave de API.
@@ -757,8 +760,8 @@ bool iniciarCamara() {
   }
   sensor_t *s = esp_camera_sensor_get();
   if (s) {
-    s->set_vflip(s, VOLTEAR_VERTICAL ? 1 : 0);
-    s->set_hmirror(s, ESPEJO_HORIZONTAL ? 1 : 0);
+    s->set_vflip(s, voltearVertical ? 1 : 0);
+    s->set_hmirror(s, espejoHorizontal ? 1 : 0);
   }
   registrarLog("[CAMARA] OV2640 lista (320x240 JPEG)");
   return true;
@@ -1548,6 +1551,8 @@ void cargarConfiguracion() {
   if (!esOpenRouter(proveedorIA)) copiarTexto(proveedorIA, "deepseek", sizeof(proveedorIA));
   copiarTexto(modeloIA, prefs.getString("modelo", modeloDefecto(proveedorIA)).c_str(), sizeof(modeloIA));
   copiarTexto(objetivoIA, prefs.getString("objetivo", OBJETIVO_DEFECTO).c_str(), sizeof(objetivoIA));
+  voltearVertical  = prefs.getBool("vflip", false);
+  espejoHorizontal = prefs.getBool("hmirror", false);
   prefs.end();
   ajustarModelo(proveedorIA, modeloIA, sizeof(modeloIA));
 }
@@ -1646,8 +1651,9 @@ static esp_err_t manejarEstado(httpd_req_t *req) {
     (unsigned long)(millis() / 1000));
 
   // Punto de mira (centro)
-  k = agregar(b, N, k, "\"mira\":{\"r\":%d,\"tol\":%.2f,\"solo\":%s,\"blanco\":%s,\"bloq\":%s,\"id\":%u,\"total\":%lu,\"ia\":\"",
+  k = agregar(b, N, k, "\"mira\":{\"r\":%d,\"tol\":%.2f,\"solo\":%s,\"vf\":%s,\"hm\":%s,\"blanco\":%s,\"bloq\":%s,\"id\":%u,\"total\":%lu,\"ia\":\"",
               (int)(toleranciaCentro * CAM_ANCHO + 0.5f), toleranciaCentro, soloCentro ? "true" : "false",
+              voltearVertical ? "true" : "false", espejoHorizontal ? "true" : "false",
               enElBlanco ? "true" : "false", centroBloqueado ? "true" : "false", idEnBlanco,
               (unsigned long)totalEnBlanco);
   k = agregarJson(b, N, k, centroSegunIA);
@@ -1735,6 +1741,16 @@ static esp_err_t manejarControl(httpd_req_t *req) {
   } else if (!strcmp(var, "solocentro")) {
     soloCentro = atoi(val) != 0;
     registrarLog("[CONTROL] Solo detectar en el centro: %s", soloCentro ? "SI" : "no (se ve todo, pero solo dispara en el centro)");
+  } else if (!strcmp(var, "vflip") || !strcmp(var, "hmirror")) {
+    bool vertical = !strcmp(var, "vflip");
+    bool on = atoi(val) != 0;
+    if (vertical) voltearVertical = on; else espejoHorizontal = on;
+    sensor_t *s = camaraLista ? esp_camera_sensor_get() : NULL;
+    if (s) { if (vertical) s->set_vflip(s, on ? 1 : 0); else s->set_hmirror(s, on ? 1 : 0); }
+    prefs.begin(NVS_NOMBRE, false);
+    prefs.putBool(vertical ? "vflip" : "hmirror", on);
+    prefs.end();
+    registrarLog("[CONTROL] %s: %s", vertical ? "Voltear vertical" : "Espejo horizontal", on ? "SI" : "no");
   } else if (!strcmp(var, "laser")) {
     if (atoi(val)) {
       armarLaser("desde la pagina");

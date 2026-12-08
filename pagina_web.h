@@ -177,6 +177,9 @@ footer b{color:var(--verde)}
       <label>Confianza minima <span><input id="umbral" type="range" min="0.1" max="0.99" step="0.01"> <b id="umbralTxt">--</b></span></label>
       <label>Tolerancia de la mira <span><input id="tol" type="range" min="0.02" max="0.30" step="0.01"> <b id="tolTxt">--</b></span></label>
       <label>Solo detectar en el centro <input id="soloCentro" type="checkbox"></label>
+      <label>Voltear vertical <input id="vflip" type="checkbox"></label>
+      <label>Espejo horizontal <input id="hmirror" type="checkbox"></label>
+      <p class="info">Si la camara se ve de cabeza, activa los dos. Se guarda y la IA ve la imagen ya girada.</p>
       <div class="botones">
         <button class="peligro" onclick="if(confirm('Reiniciar todos los contadores?'))control('reiniciar',1)">Reiniciar contadores</button>
       </div>
@@ -229,6 +232,8 @@ let editandoTol=false,tolTimer,staClave=null;
 $('tol').addEventListener('input',e=>{editandoTol=true;$('tolTxt').textContent=Math.round(e.target.value*320)+' px';
   clearTimeout(tolTimer);tolTimer=setTimeout(()=>{control('tol',e.target.value).then(()=>editandoTol=false);},250);});
 $('soloCentro').addEventListener('change',e=>control('solocentro',e.target.checked?1:0));
+$('vflip').addEventListener('change',e=>control('vflip',e.target.checked?1:0));
+$('hmirror').addEventListener('change',e=>control('hmirror',e.target.checked?1:0));
 $('laserArmar').addEventListener('change',e=>{
   if(e.target.checked&&!confirm('Armar el laser?\n\nComprueba que la cubierta contiene el haz, y que nadie mira hacia la zona.')){e.target.checked=false;return;}
   control('laser',e.target.checked?1:0);});
@@ -350,6 +355,7 @@ async function actualizar(){
     if(mi){
       if(!editandoTol){$('tol').value=mi.tol;$('tolTxt').textContent=mi.r+' px';}
       $('soloCentro').checked=mi.solo;
+      $('vflip').checked=mi.vf;$('hmirror').checked=mi.hm;
       $('blancoTotal').textContent=mi.total;
       let t,c='mira';
       const nom=mi.nom?' ('+mi.nom+')':'';

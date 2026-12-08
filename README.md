@@ -130,7 +130,7 @@ Si alguno de estos puntos deja de cumplirse, deja el láser desarmado o desconé
 
 - **Video en vivo:** círculos **rojos** para los zombies y **verdes** para lo protegido, cada uno con su ID y su confianza. Los círculos tenues son figuras aún no confirmadas.
 - **Contadores:** zombies y protegidos en vista, totales de figuras únicas, zombies alcanzados en la mira, disparos del láser y número de análisis.
-- **Controles:** confianza mínima, tolerancia de la mira, *Solo detectar en el centro* y *Reiniciar contadores*.
+- **Controles:** confianza mínima, tolerancia de la mira, *Solo detectar en el centro*, *Voltear vertical*, *Espejo horizontal* y *Reiniciar contadores*. Si la cámara se ve de cabeza, activa *Voltear vertical* y *Espejo horizontal* (juntos giran la imagen 180°). Se guardan en la memoria y la IA recibe la imagen ya girada.
 - **Seguridad:** estado del láser (**DESARMADO** / **ARMADO** / **DISPARANDO**), casilla *Armar láser*, botón *Probar láser* y número de disparos.
 
 ### Ajustes (en `ESP32CAM_MATA_ZOMBI.ino`)
@@ -165,7 +165,7 @@ Si alguno de estos puntos deja de cumplirse, deja el láser desarmado o desconé
 | `/wifi` (POST `ssid`, `pass`) | Guarda la red de casa y se conecta |
 | `/olvidar` (POST) | Borra la red guardada |
 | `/ia` (POST `clave`, `modelo`, `objetivo`, `borrar`) | Configura DeepSeek |
-| `/control?var=umbral\|reiniciar\|iaactiva\|tol\|solocentro&val=…` | Controles de la mira y la IA |
+| `/control?var=umbral\|reiniciar\|iaactiva\|tol\|solocentro\|vflip\|hmirror&val=…` | Controles de la mira, la cámara y la IA |
 | `/control?var=laser&val=1\|0`, `/control?var=probarlaser&val=1` | Armar / desarmar el láser y pulso de alineación |
 | `/captura` | Última imagen JPEG |
 | `:81/stream` | Video MJPEG |
