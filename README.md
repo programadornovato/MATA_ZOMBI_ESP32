@@ -1,5 +1,11 @@
 # ZOMBILASER AI
 
+## 🎥 Video del proyecto
+
+[![Ver el video en YouTube](https://img.youtube.com/vi/pPP_iKQKn0I/hqdefault.jpg)](https://www.youtube.com/watch?v=pPP_iKQKn0I)
+
+👉 **[Ver el video en YouTube](https://www.youtube.com/watch?v=pPP_iKQKn0I)**
+
 **Cazador de zombies con ESP32-CAM**
 *Detecta al zombie, protege a los demás.*
 Autor: **Programador Novato**
